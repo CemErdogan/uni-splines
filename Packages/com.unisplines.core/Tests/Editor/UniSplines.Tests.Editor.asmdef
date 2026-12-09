@@ -1,0 +1,14 @@
+{
+  "name": "UniSplines.Tests.Editor",
+  "rootNamespace": "UniSplines.Tests",
+  "references": ["UniSplines", "UniSplines.Editor", "Unity.Burst", "Unity.Collections", "Unity.Mathematics", "UnityEngine.TestRunner", "UnityEditor.TestRunner"],
+  "includePlatforms": ["Editor"],
+  "excludePlatforms": [],
+  "allowUnsafeCode": true,
+  "overrideReferences": true,
+  "precompiledReferences": ["nunit.framework.dll"],
+  "autoReferenced": false,
+  "defineConstraints": ["UNITY_INCLUDE_TESTS"],
+  "versionDefines": [],
+  "noEngineReferences": false
+}

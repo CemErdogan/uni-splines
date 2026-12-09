@@ -1,0 +1,19 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="960" height="368" viewBox="0 0 960 368" font-family="Helvetica, Arial, sans-serif">
+<rect width="960" height="368" fill="#ffffff"/>
+<text x="12" y="34" font-size="22" font-weight="700" fill="#111">Speed: the knot scene from the GIF, shorter is faster</text>
+<text x="230" y="76" font-size="16" font-weight="700" fill="#111">Spline work per frame, median of 75 frames</text>
+<line x1="230" y1="90" x2="230" y2="238" stroke="#111" stroke-width="1"/>
+<text x="220" y="115" font-size="15" text-anchor="end" fill="#111">UniSplines</text>
+<rect x="230" y="96" width="21.9" height="30" fill="#2a9d8f"/>
+<text x="261.9" y="116" font-size="15" font-weight="700" fill="#222">1.08 ms</text>
+<text x="220" y="167" font-size="15" text-anchor="end" fill="#111">Dreamteck Splines 3.0.6</text>
+<rect x="230" y="148" width="450.0" height="30" fill="#e76f51"/>
+<text x="690.0" y="168" font-size="15" font-weight="400" fill="#222">22.2 ms<tspan dx="14" font-weight="400">21x slower</tspan></text>
+<text x="220" y="219" font-size="15" text-anchor="end" fill="#111">Dreamteck, multithreaded</text>
+<rect x="230" y="200" width="380.3" height="30" fill="#e9a23b"/>
+<text x="620.3" y="220" font-size="15" font-weight="400" fill="#222">18.8 ms<tspan dx="14" font-weight="400">17x slower</tspan></text>
+<text x="12" y="278" font-size="12.5" fill="#555">Every frame: points removed or added (1 001 down to 501 and back), spline and 10-sided tube rebuilt, 10 080 objects moved.</text>
+<text x="12" y="298" font-size="12.5" fill="#555">Linear scale. UniSplines runs in Burst with jobs. Dreamteck runs in plain C#: on the main thread, or with its multithreading</text>
+<text x="12" y="318" font-size="12.5" fill="#555">option on for the spline and the tube. That bar includes any wait for its threads to finish the frame's work.</text>
+<text x="12" y="338" font-size="12.5" fill="#555">Unity 6000.3.28f1 editor, Mono, Apple M4 Max, 6 Dec 2026, no player build.</text>
+</svg>

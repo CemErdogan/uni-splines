@@ -1,0 +1,14 @@
+{
+  "name": "UniSplines.Editor",
+  "rootNamespace": "UniSplines.Editor",
+  "references": ["UniSplines", "Unity.Burst", "Unity.Collections", "Unity.Mathematics"],
+  "includePlatforms": ["Editor"],
+  "excludePlatforms": [],
+  "allowUnsafeCode": true,
+  "overrideReferences": false,
+  "precompiledReferences": [],
+  "autoReferenced": true,
+  "defineConstraints": [],
+  "versionDefines": [],
+  "noEngineReferences": false
+}

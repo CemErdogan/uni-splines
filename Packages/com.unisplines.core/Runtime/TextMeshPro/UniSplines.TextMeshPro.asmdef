@@ -1,0 +1,17 @@
+{
+  "name": "UniSplines.TextMeshPro",
+  "rootNamespace": "UniSplines",
+  "references": ["UniSplines", "Unity.TextMeshPro", "Unity.Burst", "Unity.Collections", "Unity.Mathematics"],
+  "includePlatforms": [],
+  "excludePlatforms": [],
+  "allowUnsafeCode": true,
+  "overrideReferences": false,
+  "precompiledReferences": [],
+  "autoReferenced": true,
+  "defineConstraints": ["UNISPLINES_TEXTMESHPRO"],
+  "versionDefines": [
+    { "name": "com.unity.ugui", "expression": "2.0.0", "define": "UNISPLINES_TEXTMESHPRO" },
+    { "name": "com.unity.textmeshpro", "expression": "1.0.0", "define": "UNISPLINES_TEXTMESHPRO" }
+  ],
+  "noEngineReferences": false
+}

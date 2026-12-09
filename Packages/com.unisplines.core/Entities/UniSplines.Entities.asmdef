@@ -1,0 +1,16 @@
+{
+  "name": "UniSplines.Entities",
+  "rootNamespace": "UniSplines",
+  "references": ["UniSplines", "Unity.Entities", "Unity.Entities.Hybrid", "Unity.Transforms", "Unity.Burst", "Unity.Collections", "Unity.Mathematics"],
+  "includePlatforms": [],
+  "excludePlatforms": [],
+  "allowUnsafeCode": true,
+  "overrideReferences": false,
+  "precompiledReferences": [],
+  "autoReferenced": true,
+  "defineConstraints": ["UNISPLINES_ENTITIES"],
+  "versionDefines": [
+    { "name": "com.unity.entities", "expression": "1.0.0", "define": "UNISPLINES_ENTITIES" }
+  ],
+  "noEngineReferences": false
+}

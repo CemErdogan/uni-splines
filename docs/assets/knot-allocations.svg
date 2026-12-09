@@ -1,0 +1,30 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="960" height="588" viewBox="0 0 960 588" font-family="Helvetica, Arial, sans-serif">
+<rect width="960" height="588" fill="#ffffff"/>
+<text x="12" y="34" font-size="22" font-weight="700" fill="#111">GC allocations: the same scene, less is better</text>
+<text x="230" y="76" font-size="16" font-weight="700" fill="#111">Managed allocations per frame, main thread</text>
+<line x1="230" y1="90" x2="230" y2="238" stroke="#111" stroke-width="1"/>
+<text x="220" y="115" font-size="15" text-anchor="end" fill="#111">UniSplines</text>
+<rect x="230" y="96" width="0.0" height="30" fill="#2a9d8f"/>
+<text x="240.0" y="116" font-size="15" font-weight="700" fill="#222">0</text>
+<text x="220" y="167" font-size="15" text-anchor="end" fill="#111">Dreamteck Splines 3.0.6</text>
+<rect x="230" y="148" width="450.0" height="30" fill="#e76f51"/>
+<text x="690.0" y="168" font-size="15" font-weight="400" fill="#222">10.85</text>
+<text x="220" y="219" font-size="15" text-anchor="end" fill="#111">Dreamteck, multithreaded</text>
+<rect x="230" y="200" width="205.7" height="30" fill="#e9a23b"/>
+<text x="445.7" y="220" font-size="15" font-weight="400" fill="#222">4.96</text>
+<text x="230" y="296" font-size="16" font-weight="700" fill="#111">Bytes allocated per frame</text>
+<line x1="230" y1="310" x2="230" y2="458" stroke="#111" stroke-width="1"/>
+<text x="220" y="335" font-size="15" text-anchor="end" fill="#111">UniSplines</text>
+<rect x="230" y="316" width="0.0" height="30" fill="#2a9d8f"/>
+<text x="240.0" y="336" font-size="15" font-weight="700" fill="#222">0 B</text>
+<text x="220" y="387" font-size="15" text-anchor="end" fill="#111">Dreamteck Splines 3.0.6</text>
+<rect x="230" y="368" width="449.8" height="30" fill="#e76f51"/>
+<text x="689.8" y="388" font-size="15" font-weight="400" fill="#222">2.0 MB</text>
+<text x="220" y="439" font-size="15" text-anchor="end" fill="#111">Dreamteck, multithreaded</text>
+<rect x="230" y="420" width="450.0" height="30" fill="#e9a23b"/>
+<text x="690.0" y="440" font-size="15" font-weight="400" fill="#222">2.0 MB</text>
+<text x="12" y="498" font-size="12.5" fill="#555">Counts come from Unity's GC.Alloc recorder, which is exact on the main thread. Bytes come from Mono's</text>
+<text x="12" y="518" font-size="12.5" fill="#555">all-thread counter, so they are an upper bound. Where the count is 0, the few bytes from other threads are shown as 0.</text>
+<text x="12" y="538" font-size="12.5" fill="#555">With multithreading on, Dreamteck allocates part of its memory on its own threads: that part is in the bytes, not in the count.</text>
+<text x="12" y="558" font-size="12.5" fill="#555">Unity 6000.3.28f1 editor, Mono, Apple M4 Max, 6 Dec 2026, no player build.</text>
+</svg>

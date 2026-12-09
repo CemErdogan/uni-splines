@@ -1,0 +1,14 @@
+title: UniSplines
+description: Burst-compiled splines for Unity 6 with followers, mesh generators, particles, triggers, junctions and a scene editor.
+remote_theme: just-the-docs/just-the-docs
+url: https://cemerdogan.github.io
+baseurl: "/uni-splines"
+search_enabled: true
+heading_anchors: true
+aux_links:
+  GitHub repository:
+    - https://github.com/CemErdogan/uni-splines
+  Video tutorials:
+    - https://www.youtube.com/playlist?list=PLU7x4Pd8HEoU
+plugins:
+  - jekyll-remote-theme

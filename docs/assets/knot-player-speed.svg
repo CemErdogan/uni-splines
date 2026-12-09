@@ -1,0 +1,32 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="960" height="628" viewBox="0 0 960 628" font-family="Helvetica, Arial, sans-serif">
+<rect width="960" height="628" fill="#ffffff"/>
+<text x="12" y="34" font-size="22" font-weight="700" fill="#111">Speed in IL2CPP player builds, shorter is faster</text>
+<text x="230" y="76" font-size="16" font-weight="700" fill="#111">Mac, Apple M4 Max</text>
+<line x1="230" y1="90" x2="230" y2="238" stroke="#111" stroke-width="1"/>
+<text x="220" y="115" font-size="15" text-anchor="end" fill="#111">UniSplines</text>
+<rect x="230" y="96" width="75.4" height="30" fill="#2a9d8f"/>
+<text x="315.4" y="116" font-size="15" font-weight="700" fill="#222">1.05 ms</text>
+<text x="220" y="167" font-size="15" text-anchor="end" fill="#111">Dreamteck Splines 3.0.6</text>
+<rect x="230" y="148" width="450.0" height="30" fill="#e76f51"/>
+<text x="690.0" y="168" font-size="15" font-weight="400" fill="#222">6.27 ms<tspan dx="14" font-weight="400">6.0x slower</tspan></text>
+<text x="220" y="219" font-size="15" text-anchor="end" fill="#111">Dreamteck, spline on threads</text>
+<rect x="230" y="200" width="446.3" height="30" fill="#e9a23b"/>
+<text x="686.3" y="220" font-size="15" font-weight="400" fill="#222">6.22 ms<tspan dx="14" font-weight="400">5.9x slower</tspan></text>
+<text x="230" y="296" font-size="16" font-weight="700" fill="#111">iPhone 16 Pro, main thread busy with 6 ms of other work per frame</text>
+<line x1="230" y1="310" x2="230" y2="458" stroke="#111" stroke-width="1"/>
+<text x="220" y="335" font-size="15" text-anchor="end" fill="#111">UniSplines</text>
+<rect x="230" y="316" width="87.8" height="30" fill="#2a9d8f"/>
+<text x="327.8" y="336" font-size="15" font-weight="700" fill="#222">1.34 ms</text>
+<text x="220" y="387" font-size="15" text-anchor="end" fill="#111">Dreamteck Splines 3.0.6</text>
+<rect x="230" y="368" width="450.0" height="30" fill="#e76f51"/>
+<text x="690.0" y="388" font-size="15" font-weight="400" fill="#222">6.89 ms<tspan dx="14" font-weight="400">5.1x slower</tspan></text>
+<text x="220" y="439" font-size="15" text-anchor="end" fill="#111">Dreamteck, spline on threads</text>
+<rect x="230" y="420" width="449.8" height="30" fill="#e9a23b"/>
+<text x="689.8" y="440" font-size="15" font-weight="400" fill="#222">6.89 ms<tspan dx="14" font-weight="400">5.1x slower</tspan></text>
+<text x="12" y="498" font-size="12.5" fill="#555">Spline work per frame, median of 75 frames. Every frame: points removed or added (1 001 down to 501 and back),</text>
+<text x="12" y="518" font-size="12.5" fill="#555">spline and 10-sided tube rebuilt, 10 080 objects moved. Linear scale per panel.</text>
+<text x="12" y="538" font-size="12.5" fill="#555">Release builds, Unity 6000.3.28f1, 6 Dec 2026. UniSplines runs in Burst with jobs. Dreamteck runs in plain C#: on the main thread,</text>
+<text x="12" y="558" font-size="12.5" fill="#555">or with its multithreading option on for the spline only. With the option also on for the tube, the mesh stopped updating in these builds.</text>
+<text x="12" y="578" font-size="12.5" fill="#555">The 6 ms of other work is an empty loop outside the timed part. It keeps the main thread on a performance core at full</text>
+<text x="12" y="598" font-size="12.5" fill="#555">clock for both libraries. Without it iOS runs light work on an efficiency core at a lower clock, and the time measures that choice, not the code.</text>
+</svg>

@@ -1,0 +1,66 @@
+{
+  "name": "com.unisplines.core",
+  "version": "0.1.0",
+  "displayName": "UniSplines",
+  "description": "Burst-compiled splines for Unity. No GC allocations after warm-up. Movers, mesh generators, particles, triggers, junctions and a scene editor.",
+  "unity": "6000.0",
+  "license": "MIT",
+  "keywords": [
+    "spline",
+    "bezier",
+    "catmull-rom",
+    "b-spline",
+    "burst",
+    "jobs",
+    "dots",
+    "path",
+    "curve"
+  ],
+  "dependencies": {
+    "com.unity.burst": "1.8.17",
+    "com.unity.collections": "2.5.1",
+    "com.unity.mathematics": "1.3.2",
+    "com.unity.modules.physics": "1.0.0",
+    "com.unity.modules.physics2d": "1.0.0",
+    "com.unity.modules.particlesystem": "1.0.0",
+    "com.unity.modules.terrain": "1.0.0",
+    "com.unity.modules.imgui": "1.0.0"
+  },
+  "samples": [
+    {
+      "displayName": "Showcase",
+      "description": "One scene with a station for each main feature. The camera moves to the next station by itself. Uses URP materials.",
+      "path": "Samples~/Showcase"
+    },
+    {
+      "displayName": "Basics",
+      "description": "Scripts only, no scene. They build a spline from code, write a custom consumer, switch at junctions, draw a trail, run batch and job queries, use triggers and drive a spline with a physics rope.",
+      "path": "Samples~/Basics"
+    },
+    {
+      "displayName": "Snake",
+      "description": "A snake steers itself on a board, and its body is a spline tube rebuilt every frame. Next to it, four worms crawl along track splines into their holes. Uses URP materials.",
+      "path": "Samples~/Snake"
+    },
+    {
+      "displayName": "Beads",
+      "description": "About a thousand beads slide along joined splines into one hole, placed by one Burst job and drawn with GPU instancing. Next to it, blocks break into beads and swap containers. Uses URP materials.",
+      "path": "Samples~/Beads"
+    },
+    {
+      "displayName": "Ropes",
+      "description": "Three elastic ropes untangle on a peg board, and a ball on a rope knocks down a tower of blocks. Each rope is a spline tube. Uses URP materials.",
+      "path": "Samples~/Ropes"
+    },
+    {
+      "displayName": "Train",
+      "description": "A train drives through spline junctions and a switch picks the route. Next to it, four engines drive into containers of their own colour. Uses URP materials.",
+      "path": "Samples~/Train"
+    },
+    {
+      "displayName": "Tentacles",
+      "description": "Two creatures made of spline tubes. One hunts capsules and grows a leg for each one, the other walks in place with 96 tentacles. Uses URP materials.",
+      "path": "Samples~/Tentacles"
+    }
+  ]
+}

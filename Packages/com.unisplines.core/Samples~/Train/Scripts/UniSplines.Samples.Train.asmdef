@@ -1,0 +1,14 @@
+{
+  "name": "UniSplines.Samples.Train",
+  "rootNamespace": "UniSplines.Samples.Train",
+  "references": ["UniSplines", "Unity.Mathematics"],
+  "includePlatforms": [],
+  "excludePlatforms": [],
+  "allowUnsafeCode": false,
+  "overrideReferences": false,
+  "precompiledReferences": [],
+  "autoReferenced": true,
+  "defineConstraints": [],
+  "versionDefines": [],
+  "noEngineReferences": false
+}

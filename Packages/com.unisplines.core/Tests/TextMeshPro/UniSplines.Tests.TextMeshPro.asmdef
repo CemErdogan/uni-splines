@@ -1,0 +1,17 @@
+{
+  "name": "UniSplines.Tests.TextMeshPro",
+  "rootNamespace": "UniSplines.Tests",
+  "references": ["UniSplines", "UniSplines.TextMeshPro", "Unity.TextMeshPro", "Unity.Burst", "Unity.Collections", "Unity.Mathematics", "UnityEngine.TestRunner", "UnityEditor.TestRunner"],
+  "includePlatforms": [],
+  "excludePlatforms": [],
+  "allowUnsafeCode": true,
+  "overrideReferences": true,
+  "precompiledReferences": ["nunit.framework.dll"],
+  "autoReferenced": false,
+  "defineConstraints": ["UNITY_INCLUDE_TESTS", "UNISPLINES_TEXTMESHPRO"],
+  "versionDefines": [
+    { "name": "com.unity.ugui", "expression": "2.0.0", "define": "UNISPLINES_TEXTMESHPRO" },
+    { "name": "com.unity.textmeshpro", "expression": "1.0.0", "define": "UNISPLINES_TEXTMESHPRO" }
+  ],
+  "noEngineReferences": false
+}

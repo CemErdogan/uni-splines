@@ -1,0 +1,16 @@
+{
+  "name": "UniSplines.Tests.Performance",
+  "rootNamespace": "UniSplines.Tests.Performance",
+  "references": ["UniSplines", "Unity.Burst", "Unity.Collections", "Unity.Mathematics", "Unity.PerformanceTesting", "UnityEngine.TestRunner", "UnityEditor.TestRunner"],
+  "includePlatforms": ["Editor"],
+  "excludePlatforms": [],
+  "allowUnsafeCode": true,
+  "overrideReferences": true,
+  "precompiledReferences": ["nunit.framework.dll"],
+  "autoReferenced": false,
+  "defineConstraints": ["UNITY_INCLUDE_TESTS", "UNISPLINES_PERFORMANCE_TESTING"],
+  "versionDefines": [
+    { "name": "com.unity.test-framework.performance", "expression": "1.0.0", "define": "UNISPLINES_PERFORMANCE_TESTING" }
+  ],
+  "noEngineReferences": false
+}

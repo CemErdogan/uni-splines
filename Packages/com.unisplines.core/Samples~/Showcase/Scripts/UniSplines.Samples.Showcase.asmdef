@@ -1,0 +1,14 @@
+{
+  "name": "UniSplines.Samples.Showcase",
+  "rootNamespace": "UniSplines.Samples.Showcase",
+  "references": ["UniSplines", "Unity.Mathematics"],
+  "includePlatforms": [],
+  "excludePlatforms": [],
+  "allowUnsafeCode": false,
+  "overrideReferences": false,
+  "precompiledReferences": [],
+  "autoReferenced": true,
+  "defineConstraints": [],
+  "versionDefines": [],
+  "noEngineReferences": false
+}

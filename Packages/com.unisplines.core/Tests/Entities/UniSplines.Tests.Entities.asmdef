@@ -1,0 +1,16 @@
+{
+  "name": "UniSplines.Tests.Entities",
+  "rootNamespace": "UniSplines.Tests",
+  "references": ["UniSplines", "UniSplines.Entities", "Unity.Entities", "Unity.Entities.Hybrid", "Unity.Transforms", "Unity.Burst", "Unity.Collections", "Unity.Mathematics", "UnityEngine.TestRunner", "UnityEditor.TestRunner"],
+  "includePlatforms": ["Editor"],
+  "excludePlatforms": [],
+  "allowUnsafeCode": true,
+  "overrideReferences": true,
+  "precompiledReferences": ["nunit.framework.dll"],
+  "autoReferenced": false,
+  "defineConstraints": ["UNITY_INCLUDE_TESTS", "UNISPLINES_ENTITIES"],
+  "versionDefines": [
+    { "name": "com.unity.entities", "expression": "1.0.0", "define": "UNISPLINES_ENTITIES" }
+  ],
+  "noEngineReferences": false
+}

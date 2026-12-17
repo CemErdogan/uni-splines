@@ -372,24 +372,8 @@ namespace UniSplines
 
         internal override JobHandle Generate(in MeshTarget target, bool parallel)
         {
-            var vertexJob = new ExtrudeMeshJob
-            {
-                Copies = _copies.GetUnsafePtr(),
-                Frames = _frames.GetUnsafePtr(),
-                Sources = _sourceVertices.GetUnsafePtr(),
-                Ranges = _ranges.GetUnsafePtr(),
-                Target = target,
-                CopyCount = _copies.Length,
-                FrameCount = _frames.Length
-            };
-            var indexJob = new ExtrudeIndexJob
-            {
-                Blocks = _blocks.GetUnsafePtr(),
-                Copies = _copies.GetUnsafePtr(),
-                SourceIndices = _sourceIndices.GetUnsafePtr(),
-                Indices = target.Indices,
-                BlockCount = _blocks.Length
-            };
+            var vertexJob = CreateJob(target);
+            var indexJob = CreateIndexJob(target.Indices);
             if (!parallel)
             {
                 vertexJob.Run();
@@ -399,6 +383,32 @@ namespace UniSplines
             var vertices = vertexJob.ScheduleParallel(_copies.Length, 1, default);
             var indices = indexJob.ScheduleParallel(_blocks.Length, 4, default);
             return JobHandle.CombineDependencies(vertices, indices);
+        }
+
+        internal ExtrudeMeshJob CreateJob(in MeshTarget target)
+        {
+            return new ExtrudeMeshJob
+            {
+                Copies = _copies.GetUnsafePtr(),
+                Frames = _frames.GetUnsafePtr(),
+                Sources = _sourceVertices.GetUnsafePtr(),
+                Ranges = _ranges.GetUnsafePtr(),
+                Target = target,
+                CopyCount = _copies.Length,
+                FrameCount = _frames.Length
+            };
+        }
+
+        internal ExtrudeIndexJob CreateIndexJob(int* indices)
+        {
+            return new ExtrudeIndexJob
+            {
+                Blocks = _blocks.GetUnsafePtr(),
+                Copies = _copies.GetUnsafePtr(),
+                SourceIndices = _sourceIndices.GetUnsafePtr(),
+                Indices = indices,
+                BlockCount = _blocks.Length
+            };
         }
     }
 }

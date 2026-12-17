@@ -27,12 +27,12 @@ namespace UniSplines
         public bool InflateByTangentW;
         public bool DynamicIndexCount;
         public bool ForceUInt32;
+        public bool BoundsWritten;
 
         public void Execute()
         {
             if (DynamicIndexCount) IndexCount = math.clamp(Result->IndexCount, 0, IndexCount);
             if (RecalculateNormals) Recalculate();
-            if (!CalculateTangents) ClearTangents();
             if (FlipFaces) Flip();
             var vertexCount = VertexCount;
             var indexCount = IndexCount;
@@ -42,7 +42,7 @@ namespace UniSplines
                 vertexCount *= 2;
                 indexCount *= 2;
             }
-            Bounds(vertexCount);
+            if (!BoundsWritten) Bounds(vertexCount);
             var compact = !ForceUInt32 && vertexCount <= MaxUInt16Vertices;
             if (compact) Pack(indexCount);
             Result->VertexCount = vertexCount;
@@ -85,6 +85,7 @@ namespace UniSplines
             {
                 ref var vertex = ref Vertices[i];
                 vertex.Normal = SplineMath.UnitOr(vertex.Normal, new float3(0f, 1f, 0f));
+                if (!CalculateTangents) continue;
                 var tangent = vertex.Tangent.xyz;
                 if (!SplineMath.TryNormalize(tangent - vertex.Normal * math.dot(vertex.Normal, tangent), out tangent)) tangent = SplineMath.PerpendicularUp(vertex.Normal);
                 vertex.Tangent = new float4(tangent, vertex.Tangent.w);
@@ -97,18 +98,13 @@ namespace UniSplines
             return math.acos(math.clamp(cosine, -1f, 1f));
         }
 
-        void ClearTangents()
-        {
-            for (var i = 0; i < VertexCount; i++) Vertices[i].Tangent = float4.zero;
-        }
-
         void Flip()
         {
             for (var i = 0; i < VertexCount; i++)
             {
                 ref var vertex = ref Vertices[i];
                 vertex.Normal = -vertex.Normal;
-                vertex.Tangent.w = -vertex.Tangent.w;
+                if (CalculateTangents) vertex.Tangent.w = -vertex.Tangent.w;
             }
             for (var i = 0; i + 2 < IndexCount; i += 3)
             {
@@ -124,7 +120,7 @@ namespace UniSplines
             {
                 var vertex = Vertices[i];
                 vertex.Normal = -vertex.Normal;
-                vertex.Tangent.w = -vertex.Tangent.w;
+                if (CalculateTangents) vertex.Tangent.w = -vertex.Tangent.w;
                 Vertices[VertexCount + i] = vertex;
             }
             if (SubMeshCount <= 1)
@@ -159,12 +155,22 @@ namespace UniSplines
             var min = new float3(float.MaxValue);
             var max = new float3(float.MinValue);
             var inflate = 0f;
-            for (var i = 0; i < vertexCount; i++)
+            if (InflateByTangentW)
             {
-                var position = Vertices[i].Position;
-                min = math.min(min, position);
-                max = math.max(max, position);
-                inflate = math.max(inflate, math.abs(Vertices[i].Tangent.w));
+                for (var i = 0; i < vertexCount; i++)
+                {
+                    min = math.min(min, Vertices[i].Position);
+                    max = math.max(max, Vertices[i].Position);
+                    inflate = math.max(inflate, math.abs(Vertices[i].Tangent.w));
+                }
+            }
+            else
+            {
+                for (var i = 0; i < vertexCount; i++)
+                {
+                    min = math.min(min, Vertices[i].Position);
+                    max = math.max(max, Vertices[i].Position);
+                }
             }
             if (vertexCount == 0)
             {

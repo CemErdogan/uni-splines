@@ -1,3 +1,4 @@
+using System.Runtime.CompilerServices;
 using Unity.Collections.LowLevel.Unsafe;
 using Unity.Mathematics;
 
@@ -8,11 +9,22 @@ namespace UniSplines
         public const float DirectionEpsilonSq = 1e-12f;
         public const float RelativeDegenerateSq = 1e-10f;
         const float UnitToleranceSq = 1e-7f;
+        const float MinKnotIntervalSq = 1e-12f;
 
         public static float DirectionThresholdSq(in CubicSegment c)
         {
             var scaleSq = math.max(math.lengthsq(c.C1.xyz), math.max(math.lengthsq(c.C2.xyz), math.lengthsq(c.C3.xyz)));
             return math.max(scaleSq * RelativeDegenerateSq, DirectionEpsilonSq);
+        }
+
+        [MethodImpl(MethodImplOptions.NoInlining)]
+        public static float KnotInterval(float3 a, float3 b, float alpha)
+        {
+            var distanceSq = math.max(math.distancesq(a, b), MinKnotIntervalSq);
+            if (alpha == 0.5f) return math.sqrt(math.sqrt(distanceSq));
+            if (alpha == 0f) return 1f;
+            if (alpha == 1f) return math.sqrt(distanceSq);
+            return math.pow(distanceSq, 0.5f * alpha);
         }
 
         public static bool TryNormalize(float3 vector, out float3 normalized)

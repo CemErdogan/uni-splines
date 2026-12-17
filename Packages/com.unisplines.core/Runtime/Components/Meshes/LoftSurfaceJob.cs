@@ -1,3 +1,4 @@
+using System.Runtime.CompilerServices;
 using Unity.Burst;
 using Unity.Collections.LowLevel.Unsafe;
 using Unity.Jobs;
@@ -26,6 +27,13 @@ namespace UniSplines
 
         public void Execute(int row)
         {
+            if (Target.SkipTangents != 0) Write(row, false);
+            else Write(row, true);
+        }
+
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
+        void Write(int row, bool tangents)
+        {
             var first = row * Columns;
             var above = math.max(row - 1, 0) * Columns;
             var below = math.min(row + 1, Rows - 1) * Columns;
@@ -53,7 +61,8 @@ namespace UniSplines
                     alongU *= Columns - 1;
                     alongV *= Rows - 1;
                 }
-                Target.Write(index, Positions[index], normal, alongU, alongV, MeshVertex.PackColor(Colors[index] * Color), uv);
+                if (tangents) Target.Write(index, Positions[index], normal, alongU, alongV, MeshVertex.PackColor(Colors[index] * Color), uv);
+                else Target.WriteWithoutTangent(index, Positions[index], normal, MeshVertex.PackColor(Colors[index] * Color), uv);
             }
             if (row + 1 >= Rows) return;
             var output = row * (Columns - 1) * 6;

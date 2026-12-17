@@ -1,4 +1,5 @@
 using Unity.Burst.CompilerServices;
+using Unity.Collections.LowLevel.Unsafe;
 using Unity.Mathematics;
 
 namespace UniSplines
@@ -19,15 +20,24 @@ namespace UniSplines
         const int ReservedLeaves = 64;
 
         [SkipLocalsInit]
-        public static void Build(in CubicSegment segment, SegmentArc* arc)
+        [System.Runtime.CompilerServices.MethodImpl(System.Runtime.CompilerServices.MethodImplOptions.NoInlining)]
+        public static void Build(in CubicSegment segment, SegmentArc* arc, bool cells)
         {
             arc->SolveCells = 0;
             arc->Padding = 0;
+            arc->QuarterOffsets = double3.zero;
+            arc->QuarterCorrections = float4.zero;
             if (math.all(segment.C2.xyz == 0f) && math.all(segment.C3.xyz == 0f))
             {
                 arc->Length = (float)math.length(new double3(segment.C1.xyz));
                 arc->SplitU = 0f;
                 SetUniformCells(arc->Cells);
+                return;
+            }
+            var check = new ArcCheckCurve(segment);
+            if (check.Quarters(out var quarters, out var quarterScales))
+            {
+                BuildSmooth(segment, check, quarters, quarterScales, arc, cells);
                 return;
             }
             var curve = new ArcLength(segment);
@@ -56,11 +66,55 @@ namespace UniSplines
                 SetUniformCells(arc->Cells);
                 return;
             }
+            if (!cells)
+            {
+                SkipCells(arc);
+                return;
+            }
             var step = length / SegmentArc.CellCount;
             var nodes = stackalloc double[SegmentArc.CellCount + 1];
             var speeds = stackalloc double[SegmentArc.CellCount + 1];
             SolveNodes(curve, leaves, step, split, nodes, speeds);
-            FillCells(curve, new ArcCheckCurve(segment), leaves, arc, nodes, speeds, step, length, split, minimumSpeed);
+            FillCells(curve, check, leaves, arc, nodes, speeds, step, length, split, minimumSpeed);
+        }
+
+        [SkipLocalsInit]
+        static void BuildSmooth(in CubicSegment segment, in ArcCheckCurve check, double4 quarters, double4 quarterScales, SegmentArc* arc, bool cells)
+        {
+            var starts = stackalloc double[InitialPieces + 1];
+            var distances = stackalloc double[InitialPieces + 1];
+            var scales = stackalloc double[InitialPieces];
+            distances[0] = 0.0;
+            for (var i = 0; i < InitialPieces; i++)
+            {
+                starts[i] = 0.25 * i;
+                scales[i] = quarterScales[i];
+                distances[i + 1] = distances[i] + quarters[i];
+            }
+            starts[InitialPieces] = 1.0;
+            var length = (double)(float)distances[InitialPieces];
+            arc->Length = (float)length;
+            arc->SplitU = 0f;
+            arc->QuarterOffsets = new double3(distances[1], distances[2], distances[3]);
+            arc->QuarterCorrections = (float4)(quarterScales - 1.0);
+            if (!cells)
+            {
+                SkipCells(arc);
+                return;
+            }
+            var leaves = new ArcLeaves { Starts = starts, Distances = distances, Scales = scales, Count = InitialPieces };
+            var step = length / SegmentArc.CellCount;
+            var curve = new ArcLength(segment);
+            var nodes = stackalloc double[SegmentArc.CellCount + 1];
+            var speeds = stackalloc double[SegmentArc.CellCount + 1];
+            SolveNodes(curve, leaves, step, 0.0, nodes, speeds);
+            FillCells(curve, check, leaves, arc, nodes, speeds, step, length, 0.0, double.MaxValue);
+        }
+
+        static void SkipCells(SegmentArc* arc)
+        {
+            UnsafeUtility.MemClear(arc->Cells, SegmentArc.CellCount * 4 * sizeof(float));
+            arc->SolveCells = SegmentArc.NoCells;
         }
 
         static int Breakpoints(in ArcLength curve, double split, double lowSq, double* minima, double* minimaSq, int minimumCount, double* points, bool* low)

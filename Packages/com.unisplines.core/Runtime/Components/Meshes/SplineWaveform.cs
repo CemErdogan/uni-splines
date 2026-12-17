@@ -80,7 +80,13 @@ namespace UniSplines
 
         internal override JobHandle Generate(in MeshTarget target, bool parallel)
         {
-            var job = new WaveformMeshJob
+            CreateJob(target).Run();
+            return default;
+        }
+
+        internal WaveformMeshJob CreateJob(in MeshTarget target)
+        {
+            return new WaveformMeshJob
             {
                 Rings = RingPointer,
                 Target = target,
@@ -91,8 +97,6 @@ namespace UniSplines
                 Wrap = _uvWrap,
                 Symmetry = _symmetry
             };
-            job.Run();
-            return default;
         }
     }
 }

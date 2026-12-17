@@ -1,6 +1,6 @@
 {
   "name": "com.unisplines.core",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "displayName": "UniSplines",
   "description": "Burst-compiled splines for Unity. No GC allocations after warm-up. Movers, mesh generators, particles, triggers, junctions and a scene editor.",
   "unity": "6000.0",

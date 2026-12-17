@@ -1,3 +1,4 @@
+using System.Runtime.CompilerServices;
 using Unity.Burst;
 using Unity.Collections.LowLevel.Unsafe;
 using Unity.Jobs;
@@ -24,6 +25,13 @@ namespace UniSplines
         }
 
         public void Execute(int index)
+        {
+            if (Target.SkipTangents != 0) Write(index, false);
+            else Write(index, true);
+        }
+
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
+        void Write(int index, bool tangents)
         {
             var copy = Copies[index];
             var range = Ranges[copy.Source];
@@ -114,7 +122,8 @@ namespace UniSplines
                         alongV = forward;
                         break;
                 }
-                Target.Write(output + j, position, normal, alongU, alongV, MeshVertex.PackColor(color * vertex.Color), uv);
+                if (tangents) Target.Write(output + j, position, normal, alongU, alongV, MeshVertex.PackColor(color * vertex.Color), uv);
+                else Target.WriteWithoutTangent(output + j, position, normal, MeshVertex.PackColor(color * vertex.Color), uv);
             }
         }
     }

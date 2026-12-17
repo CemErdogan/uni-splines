@@ -10,6 +10,8 @@ In Unity 6.3 open Window > Package Management > Package Manager, click "+", choo
 https://github.com/CemErdogan/uni-splines.git?path=/Packages/com.unisplines.core
 ```
 
+To pin a release, add `#v0.2.0` to the end of the URL.
+
 Requires Unity 6000.0 or newer. Tested only on Unity 6000.3.28f1 with URP 17.3.
 
 ## Links

@@ -5,9 +5,11 @@ nav_order: 13
 
 # Performance
 
+Tables are from version 0.1.0 unless a section says otherwise. Version 0.2.0 made spline rebuilds and tube meshes faster, see the package changelog.
+
 Measured on an Apple M4 Max with Unity 6000.3.28f1 and Burst 1.8.31, against Dreamteck Splines 3.0.6. Each number is the median of repeated measurements.
 
-Only the knot scene ran in player builds, on the Mac and on an iPhone 16 Pro. Every other table is from the editor, which runs C# on Mono. Dreamteck is plain C# and was 3 to 4 times faster in the IL2CPP player than in the editor, so the editor tables are not player numbers.
+The knot scene ran in player builds on the Mac and on an iPhone 16 Pro. A rope benchmark ran in release IL2CPP players on a Huawei P smart 2019 and the iPhone, see [Simulation-driven splines](simulation-driven-splines.md#on-a-phone). Every other table is from the editor, which runs C# on Mono. Dreamteck is plain C# and was 3 to 4 times faster in the IL2CPP player than in the editor, so the editor tables are not player numbers.
 
 ## The knot scene
 
@@ -186,7 +188,7 @@ Distance queries, single calls:
 | Query | Time |
 |---|---|
 | Distance to parameter (`GetPercent`) | 16 to 21 ns |
-| Parameter to distance (`GetDistance`) | 23 to 26 ns |
+| Parameter to distance (`GetDistance`) | 23 to 26 ns in 0.1.0, 1.4 to 2.4 ns more in 0.2.0 |
 | `Travel` | 38 to 44 ns |
 
 ## Nearest point
@@ -366,7 +368,7 @@ With `com.unity.entities` 1.5.0, 10 000 entities with `SplineFollow` took 0.13 m
 
 ## What was not measured
 
-- Player builds of anything but the knot scene, other CPUs, other iPhones, Android and consoles.
+- Player builds of anything but the knot scene and the rope benchmark, other CPUs, other iPhones, other Android phones and consoles.
 - Dreamteck followers with triggers.
 - Memory in other scenes, and GPU memory on its own.
 - Rendering with shadows, textures or other materials, and rendering of the other mesh generators.

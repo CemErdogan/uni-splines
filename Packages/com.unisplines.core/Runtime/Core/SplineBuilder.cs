@@ -1,5 +1,9 @@
+using System.Runtime.CompilerServices;
+using System.Threading;
 using Unity.Burst;
+using Unity.Burst.CompilerServices;
 using Unity.Collections;
+using Unity.Collections.LowLevel.Unsafe;
 using Unity.Mathematics;
 
 namespace UniSplines
@@ -7,7 +11,6 @@ namespace UniSplines
     [BurstCompile]
     static unsafe class SplineBuilder
     {
-        const float MinKnotIntervalSq = 1e-12f;
         const float StraightTangentLengthSq = 1e-12f;
         const double MaxBucketDrift = 0.5;
 
@@ -16,8 +19,13 @@ namespace UniSplines
         {
             var rigidChanged = data->TransformChanged && ApplyTransform(data);
             data->TransformChanged = false;
+            var cells = data->WantsCells;
             var hasDirtyPoints = data->DirtyFirst <= data->DirtyLast;
-            if (!data->AllDirty && !hasDirtyPoints && !data->OutputChanged && !rigidChanged) return;
+            if (!data->AllDirty && !hasDirtyPoints && !data->OutputChanged && !rigidChanged)
+            {
+                if (cells && data->MissingCells) FillMissingCells(data);
+                return;
+            }
             var pointCount = data->Points.Length;
             var segmentCount = pointCount < 2 ? 0 : data->Closed ? pointCount : pointCount - 1;
             var full = data->AllDirty || data->Segments.Length != segmentCount;
@@ -35,8 +43,9 @@ namespace UniSplines
                 data->Distances.Ptr[0] = 0.0;
                 last = segmentCount - 1;
                 lowest = 0;
-                BuildRange(data, first, last, segmentCount);
+                BuildRange(data, first, last, segmentCount, cells);
                 BuildDistances(data, 0, segmentCount, true);
+                data->MissingCells = !cells;
             }
             else if (hasDirtyPoints && segmentCount > 0)
             {
@@ -44,9 +53,11 @@ namespace UniSplines
                 first = data->DirtyFirst - reach;
                 last = data->DirtyLast + reach - 1;
                 ClampRange(data, ref first, ref last, segmentCount);
-                lowest = BuildRange(data, first, last, segmentCount);
+                lowest = BuildRange(data, first, last, segmentCount, cells);
                 BuildDistances(data, lowest, segmentCount, false);
+                data->MissingCells |= !cells;
             }
+            if (cells && data->MissingCells) FillMissingCells(data);
             UpdateAxes(data);
             UpdateRigidSegments(data, full || rigidChanged, first, last, segmentCount);
             SegmentBounds.Update(data, full || rigidChanged, first, last, segmentCount);
@@ -60,6 +71,23 @@ namespace UniSplines
             if (data->BakeSamples) SampleBaker.Update(data, segmentCount, full || data->OutputChanged, first, last, lowest, rigidChanged);
             data->ClearDirty();
             data->Version++;
+        }
+
+        [BurstCompile]
+        [SkipLocalsInit]
+        public static void FillMissingCells(SplineData* data)
+        {
+            var segments = data->Segments.Ptr;
+            var arcs = data->Arcs.Ptr;
+            SegmentArc built;
+            for (var s = 0; s < data->Segments.Length; s++)
+            {
+                if (arcs[s].SolveCells != SegmentArc.NoCells) continue;
+                ArcTableBuilder.Build(segments[s], &built, true);
+                UnsafeUtility.MemCpy(arcs[s].Cells, built.Cells, SegmentArc.CellCount * 4 * sizeof(float));
+                Interlocked.Exchange(ref arcs[s].SolveCells, built.SolveCells);
+            }
+            data->MissingCells = false;
         }
 
         static void ClampRange(SplineData* data, ref int first, ref int last, int segmentCount)
@@ -130,19 +158,45 @@ namespace UniSplines
             }
         }
 
-        static int BuildRange(SplineData* data, int first, int last, int segmentCount)
+        static int BuildRange(SplineData* data, int first, int last, int segmentCount, bool cells)
         {
             var segments = data->Segments.Ptr;
             var attributes = data->Attributes.Ptr;
             var arcs = data->Arcs.Ptr;
             var lowest = segmentCount;
+            var catmullRom = data->Type == SplineType.CatmullRom;
+            var alpha = data->KnotParameterization;
+            float3 x0 = default, x1 = default, x2 = default, x3 = default;
+            float d0 = 0f, d1 = 0f, d2 = 0f;
             for (var k = first; k <= last; k++)
             {
                 var segment = SplineMath.Wrap(k, segmentCount);
-                segments[segment] = BuildSegment(data, segment);
+                if (catmullRom)
+                {
+                    if (k == first)
+                    {
+                        x0 = ControlPosition(data, segment - 1);
+                        x1 = ControlPosition(data, segment);
+                        x2 = ControlPosition(data, segment + 1);
+                        d0 = SplineMath.KnotInterval(x0, x1, alpha);
+                        d1 = SplineMath.KnotInterval(x1, x2, alpha);
+                    }
+                    else
+                    {
+                        x0 = x1;
+                        x1 = x2;
+                        x2 = x3;
+                        d0 = d1;
+                        d1 = d2;
+                    }
+                    x3 = ControlPosition(data, segment + 2);
+                    d2 = SplineMath.KnotInterval(x2, x3, alpha);
+                    segments[segment] = CatmullRom(x0, x1, x2, x3, d0, d1, d2);
+                }
+                else segments[segment] = BuildSegment(data, segment);
                 attributes[segment] = BuildAttributes(data, segment);
                 data->DirectionThresholds.Ptr[segment] = SplineMath.DirectionThresholdSq(segments[segment]);
-                ArcTableBuilder.Build(segments[segment], arcs + segment);
+                ArcTableBuilder.Build(segments[segment], arcs + segment, cells);
                 lowest = math.min(lowest, segment);
             }
             return lowest;
@@ -180,8 +234,6 @@ namespace UniSplines
             {
                 case SplineType.Bezier:
                     return BuildBezier(data, segment);
-                case SplineType.CatmullRom:
-                    return BuildCatmullRom(data, segment);
                 case SplineType.BSpline:
                     return BuildBSpline(data, segment);
                 default:
@@ -200,16 +252,8 @@ namespace UniSplines
             return FromBezier(b0, b0 + data->ToShape(start.TangentOut), b3 + data->ToShape(end.TangentIn), b3);
         }
 
-        static CubicSegment BuildCatmullRom(SplineData* data, int segment)
+        static CubicSegment CatmullRom(float3 x0, float3 x1, float3 x2, float3 x3, float d0, float d1, float d2)
         {
-            var x0 = ControlPosition(data, segment - 1);
-            var x1 = ControlPosition(data, segment);
-            var x2 = ControlPosition(data, segment + 1);
-            var x3 = ControlPosition(data, segment + 2);
-            var halfAlpha = data->KnotParameterization * 0.5f;
-            var d0 = KnotInterval(x0, x1, halfAlpha);
-            var d1 = KnotInterval(x1, x2, halfAlpha);
-            var d2 = KnotInterval(x2, x3, halfAlpha);
             var v0 = (x1 - x0) / d0;
             var v1 = (x2 - x1) / d1;
             var v2 = (x3 - x2) / d2;
@@ -218,11 +262,6 @@ namespace UniSplines
             var b1 = x1 + tangent1 * (d1 / 3f);
             var b2 = x2 - tangent2 * (d1 / 3f);
             return FromBezier(x1, b1, b2, x2);
-        }
-
-        static float KnotInterval(float3 a, float3 b, float halfAlpha)
-        {
-            return math.pow(math.max(math.distancesq(a, b), MinKnotIntervalSq), halfAlpha);
         }
 
         static CubicSegment BuildBSpline(SplineData* data, int segment)
@@ -243,7 +282,9 @@ namespace UniSplines
 
         static CubicSegment BuildLinear(SplineData* data, int segment)
         {
-            return Straight(ControlPosition(data, segment), ControlPosition(data, segment + 1));
+            var points = data->Points.Ptr;
+            var end = points[SplineMath.Wrap(segment + 1, data->Points.Length)].Position;
+            return Straight(data->ToShape(points[segment].Position), data->ToShape(end));
         }
 
         static CubicSegment Straight(float3 start, float3 end)
@@ -284,6 +325,7 @@ namespace UniSplines
             };
         }
 
+        [MethodImpl(MethodImplOptions.NoInlining)]
         static float3 ControlPosition(SplineData* data, int index)
         {
             var points = data->Points.Ptr;

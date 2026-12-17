@@ -15,6 +15,7 @@ Fast splines for Unity 6. They run in Burst and make no GC allocations after war
 - Bézier, Catmull-Rom, B-spline and linear splines
 - Batched movers: 10 000 objects move in 0.28 ms (editor, Apple M4 Max)
 - Mesh generators: line, path, tube, surface, extrude, waveform, loft
+- Fit a spline to a simulated rope or chain every frame, see [simulation-driven splines](docs/simulation-driven-splines.md)
 - Particles, object spawning, bending and morphing
 - 2D and 3D colliders, and text along a spline
 - Modifiers, triggers and junctions
@@ -56,6 +57,8 @@ Or add this line to `Packages/manifest.json`:
 ```json
 "com.unisplines.core": "https://github.com/CemErdogan/uni-splines.git?path=/Packages/com.unisplines.core",
 ```
+
+To pin a release, add `#v0.2.0` to the end of the URL.
 
 ## Basic usage
 
@@ -122,7 +125,7 @@ I work on prototyping teams, and I always need to build different kinds of gamep
 
 ## Status
 
-About 2 600 automated tests pass, but the code is new. Only the knot benchmark has run in player builds (Mac and iPhone 16 Pro).
+About 3 200 automated tests pass (1 896 edit-mode, 1 219 play-mode, 35 TextMeshPro and 36 Entities), but the code is new. The knot benchmark has run in player builds on the Mac and an iPhone 16 Pro. A rope benchmark has run in release IL2CPP players on an iPhone 16 Pro and a Huawei P smart 2019 (Android).
 
 See [status](docs/status.md) for what is verified and what is not.
 

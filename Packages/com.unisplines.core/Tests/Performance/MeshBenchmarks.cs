@@ -55,6 +55,24 @@ namespace UniSplines.Tests.Performance
             return generator;
         }
 
+        static unsafe double MeasureGenerate(SplineMeshGenerator generator)
+        {
+            var vertices = new NativeArray<MeshVertex>(generator.VertexCount, Allocator.Persistent);
+            var indices = new NativeArray<int>(generator.RawIndices.Length, Allocator.Persistent);
+            var result = new NativeArray<MeshResult>(1, Allocator.Persistent);
+            try
+            {
+                var target = generator.CreateTarget((MeshVertex*)vertices.GetUnsafePtr(), (int*)indices.GetUnsafePtr(), (MeshResult*)result.GetUnsafePtr());
+                return BenchmarkSplines.Median(() => generator.Generate(target, generator.Multithreaded).Complete());
+            }
+            finally
+            {
+                vertices.Dispose();
+                indices.Dispose();
+                result.Dispose();
+            }
+        }
+
         static void Measure(SplineMeshGenerator generator, string name)
         {
             for (var threaded = 0; threaded < 2; threaded++)
@@ -79,6 +97,7 @@ namespace UniSplines.Tests.Performance
                 BenchmarkSplines.Report($"{name}-{mode}-rebuild", total, "ms");
                 BenchmarkSplines.Report($"{name}-{mode}-job", generate[generate.Length / 2], "ms");
                 BenchmarkSplines.Report($"{name}-{mode}-upload", upload[upload.Length / 2], "ms");
+                BenchmarkSplines.Report($"{name}-{mode}-generate", MeasureGenerate(generator), "ms");
                 BenchmarkSplines.ReportAlloc($"{name}-{mode}-rebuild", () => generator.RebuildImmediate(), 3);
             }
             UnityEngine.Debug.Log($"[perf] {name}-size {generator.VertexCount} vertices {generator.TriangleCount} triangles");
@@ -114,13 +133,93 @@ namespace UniSplines.Tests.Performance
             Assert.That(tube.VertexCount - vertices, Is.EqualTo((GrowSteps + 1) * SampleRate * 17));
         }
 
+        static string Tangents(bool tangents)
+        {
+            return tangents ? "" : "-no-tangents";
+        }
+
         [Test, Performance]
-        public void PathRebuild()
+        public void PathRebuild([Values] bool tangents)
         {
             var path = CreateGenerator<SplinePathMesh>(CreateSpline(10000));
             path.Slices = 4;
-            Measure(path, "path-10000x4");
+            path.CalculateTangents = tangents;
+            Measure(path, $"path-10000x4{Tangents(tangents)}");
             Assert.That(path.VertexCount, Is.GreaterThan(10000 * 5));
+        }
+
+        [Test, Performance]
+        public void PathRopes([Values] bool tangents)
+        {
+            var paths = new SplinePathMesh[20];
+            for (var i = 0; i < paths.Length; i++)
+            {
+                paths[i] = CreateGenerator<SplinePathMesh>(CreateSpline(400, new float3(0f, 0f, 3f * i)));
+                paths[i].CalculateTangents = tangents;
+                paths[i].RebuildImmediate();
+            }
+            var ms = BenchmarkSplines.Median(() =>
+            {
+                for (var i = 0; i < paths.Length; i++) paths[i].RebuildImmediate();
+            });
+            var generate = new double[15];
+            for (var repeat = 0; repeat < generate.Length; repeat++)
+            {
+                long ticks = 0;
+                for (var i = 0; i < paths.Length; i++)
+                {
+                    paths[i].RebuildImmediate();
+                    ticks += paths[i].GenerateTicks;
+                }
+                generate[repeat] = ticks * 1000.0 / Stopwatch.Frequency;
+            }
+            System.Array.Sort(generate);
+            var name = $"path-ropes-20x400{Tangents(tangents)}-single";
+            var generateOnly = 0.0;
+            for (var i = 0; i < paths.Length; i++) generateOnly += MeasureGenerate(paths[i]);
+            BenchmarkSplines.Report($"{name}-generate", generateOnly * 1000.0, "us");
+            BenchmarkSplines.Report($"{name}-rebuild", ms, "ms");
+            BenchmarkSplines.Report($"{name}-job", generate[generate.Length / 2], "ms");
+            BenchmarkSplines.ReportAlloc($"{name}-rebuild", () =>
+            {
+                for (var i = 0; i < paths.Length; i++) paths[i].RebuildImmediate();
+            }, 3);
+            UnityEngine.Debug.Log($"[perf] {name}-size {paths[0].VertexCount * paths.Length} vertices");
+        }
+
+        [Test, Performance]
+        public void WaveformRebuild([Values] bool tangents)
+        {
+            var waveform = CreateGenerator<SplineWaveform>(CreateSpline(10000));
+            waveform.Slices = 4;
+            waveform.CalculateTangents = tangents;
+            Measure(waveform, $"waveform-10000x4{Tangents(tangents)}");
+            Assert.That(waveform.VertexCount, Is.GreaterThan(10000 * 5));
+        }
+
+        [Test, Performance]
+        public void SurfaceWalls([Values] bool tangents)
+        {
+            var outlineObject = new GameObject("Outline");
+            _objects.Add(outlineObject);
+            var outline = outlineObject.AddComponent<SplineContainer>();
+            outline.SampleRate = SampleRate;
+            outline.Closed = true;
+            var points = new ControlPoint[40];
+            for (var i = 0; i < points.Length; i++)
+            {
+                var angle = 2f * math.PI * i / points.Length;
+                var radius = i % 2 == 0 ? 10f : 8f;
+                points[i] = new ControlPoint(new float3(math.cos(angle) * radius, 0f, math.sin(angle) * radius));
+            }
+            outline.SetPoints(points, SplineSpace.Local);
+            outline.RebuildImmediate();
+            var surface = CreateGenerator<SplineSurface>(outline);
+            surface.ExtrudePath = CreateSpline(200, new float3(0f, 20f, 0f));
+            surface.CalculateTangents = tangents;
+            surface.RebuildImmediate();
+            Measure(surface, $"surface-400x200{Tangents(tangents)}");
+            Assert.That(surface.VertexCount, Is.GreaterThan(400 * 200 * 2));
         }
 
         [Test, Performance]
@@ -212,7 +311,7 @@ namespace UniSplines.Tests.Performance
         }
 
         [Test, Performance]
-        public void ExtrudeCopies()
+        public void ExtrudeCopies([Values] bool tangents)
         {
             var source = BoxMesh(61, 2f, 0.3f);
             _objects.Add(source);
@@ -221,19 +320,20 @@ namespace UniSplines.Tests.Performance
             var channel = extrude.AddChannel();
             channel.AddMesh(source);
             channel.Count = 1000;
+            extrude.CalculateTangents = tangents;
             extrude.RebuildImmediate();
-            Measure(extrude, $"extrude-1000x{source.vertexCount}");
+            Measure(extrude, $"extrude-1000x{source.vertexCount}{Tangents(tangents)}");
             for (var threaded = 0; threaded < 2; threaded++)
             {
                 extrude.Multithreaded = threaded == 1;
                 var ms = BenchmarkSplines.Median(() => extrude.RebuildImmediate());
-                BenchmarkSplines.Report($"extrude-1000x{source.vertexCount}-{(threaded == 1 ? "parallel" : "single")}-per-vertex", ms * 1e6 / extrude.VertexCount, "ns");
+                BenchmarkSplines.Report($"extrude-1000x{source.vertexCount}{Tangents(tangents)}-{(threaded == 1 ? "parallel" : "single")}-per-vertex", ms * 1e6 / extrude.VertexCount, "ns");
             }
             Assert.That(extrude.VertexCount, Is.EqualTo(1000 * source.vertexCount));
         }
 
         [Test, Performance]
-        public void LoftRails()
+        public void LoftRails([Values] bool tangents)
         {
             var loft = CreateGenerator<SplineLoft>(CreateSpline(1000));
             for (var r = 1; r < 4; r++)
@@ -241,8 +341,9 @@ namespace UniSplines.Tests.Performance
                 loft.AddRail(CreateSpline(1000, new float3(0f, r * 0.5f, r * 3f)));
             }
             loft.Subdivisions = 8;
+            loft.CalculateTangents = tangents;
             loft.RebuildImmediate();
-            Measure(loft, "loft-4x1000x8");
+            Measure(loft, $"loft-4x1000x8{Tangents(tangents)}");
             Assert.That(loft.RowCount, Is.EqualTo(3 * 9 + 1));
         }
 

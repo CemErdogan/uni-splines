@@ -41,6 +41,11 @@ namespace UniSplines
             var fallback = SplineMath.PerpendicularUp(Axis);
             var chord = Rings[Count - 1].Position - Rings[0].Position;
             if (!SplineMath.TryNormalize(math.cross(Axis, chord - Axis * math.dot(chord, Axis)), 1e-10f, out var flat)) flat = math.cross(Axis, fallback);
+            var direction = Target.Direction;
+            var uvTransform = Target.Uv;
+            var inverse = math.select(1f / uvTransform.Scale, 0f, math.abs(uvTransform.Scale) < 1e-12f);
+            var rotation = uvTransform.Rotation;
+            var tangents = Target.SkipTangents == 0;
             for (var i = 0; i < Count; i++)
             {
                 ref var ring = ref Rings[i];
@@ -58,12 +63,40 @@ namespace UniSplines
                 var alongV = uniformV ? SplineMath.UnitOr(across, -Axis) : across;
                 var u = uniformU ? distance : ring.Percent;
                 var color = MeshVertex.PackColor(ring.Color);
+                var localTop = math.transform(Target.WorldToLocal, top);
+                var localBottom = math.transform(Target.WorldToLocal, bottom);
+                var localNormal = Target.LocalNormal(normal);
+                var topAlong = float3.zero;
+                var bottomAlong = float3.zero;
+                var alongV0 = float3.zero;
+                var alongV1 = float3.zero;
+                if (tangents)
+                {
+                    var localV = math.mul(direction, alongV);
+                    topAlong = math.mul(direction, forward * uScale);
+                    bottomAlong = math.mul(direction, bottomForward * uScale);
+                    alongV0 = localV * -(rotation.y * inverse.y);
+                    alongV1 = localV * (rotation.x * inverse.y);
+                }
+                var vertices = Target.Vertices + i * columns;
                 for (var r = 0; r <= Slices; r++)
                 {
                     var fraction = (float)r / Slices;
                     var v = uniformV ? span * fraction : fraction;
-                    var alongU = math.lerp(forward, bottomForward, fraction) * uScale;
-                    Target.Write(i * columns + r, math.lerp(top, bottom, fraction), normal, alongU, alongV, color, new float2(u, v));
+                    var tangent = float4.zero;
+                    if (tangents)
+                    {
+                        var alongU = math.lerp(topAlong, bottomAlong, fraction);
+                        tangent = MeshTarget.Tangent(localNormal, alongU * (rotation.x * inverse.x) + alongV0, alongU * (rotation.y * inverse.x) + alongV1);
+                    }
+                    vertices[r] = new MeshVertex
+                    {
+                        Position = math.lerp(localTop, localBottom, fraction),
+                        Normal = localNormal,
+                        Tangent = tangent,
+                        Color = color,
+                        Uv = uvTransform.Apply(new float2(u, v))
+                    };
                 }
             }
             var output = 0;

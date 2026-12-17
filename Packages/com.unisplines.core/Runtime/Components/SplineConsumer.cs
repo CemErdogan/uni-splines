@@ -221,8 +221,14 @@ namespace UniSplines
             _dirty = false;
             SyncModifiers();
             _builtVersion = ReferenceEquals(_subscribed, null) ? 0u : _subscribed.CurrentVersion;
+#if UNISPLINES_PHASE_TIMING
+            var started = SplinePhaseTiming.Now;
+#endif
             if (UsesSamples) RefreshSamples();
             else if (_samples.IsCreated) _samples.Clear();
+#if UNISPLINES_PHASE_TIMING
+            SplinePhaseTiming.Samples += SplinePhaseTiming.Now - started;
+#endif
             Build();
             PostBuild();
         }

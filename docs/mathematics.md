@@ -94,6 +94,8 @@ The code integrates with Gauss-Legendre quadrature [3]:
 integral from a to b of f(u) du  ~  (b - a)/2 * sum_i w_i f( (a+b)/2 + (b-a)/2 * x_i )
 ```
 
+Smooth segments first use a fixed float Gauss rule. The adaptive rule below is the fallback, and the length error of the float rule stays under 1e-6 relative.
+
 The adaptive rule:
 
 1. Cut the segment into four pieces. Near a point where the speed is low (squared speed under 1/16 of the largest sampled value), the pieces next to it are cut finer.
@@ -115,7 +117,7 @@ D  = u_(k+1) - u_k
 u(w) = u_k + d0 w + (3 D - 2 d0 - d1) w^2 + (d0 + d1 - 2 D) w^3
 ```
 
-A lookup is one table load and one Horner evaluation. The table is 8 cells of 4 floats plus length and flags, 144 bytes per segment. A cell is flagged when the node speed at either end is under 1% of the mean speed (the mean is `L`, because `u` runs over [0, 1]), when the minimum of the speed lies inside the cell and is under 1% of `L`, or when the fit misses one of three check points inside the cell by more than `1e-5 L`. A flagged cell is solved exactly on every query with the Newton and bisection hybrid. If `RefineArcLength` is on, every lookup in a cell that is not flagged gets one more Newton step:
+A lookup is one table load and one Horner evaluation. The table is 8 cells of 4 floats plus length and flags. The record is 184 bytes per segment. In a container with only mesh generators that read no distances the cells stay unbuilt (`SegmentArc.NoCells`) until the first distance query. A cell is flagged when the node speed at either end is under 1% of the mean speed (the mean is `L`, because `u` runs over [0, 1]), when the minimum of the speed lies inside the cell and is under 1% of `L`, or when the fit misses one of three check points inside the cell by more than `1e-5 L`. A flagged cell is solved exactly on every query with the Newton and bisection hybrid. If `RefineArcLength` is on, every lookup in a cell that is not flagged gets one more Newton step:
 
 ```
 u  <-  u - (s(u) - s*) / v(u)

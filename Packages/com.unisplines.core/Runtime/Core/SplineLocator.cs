@@ -1,3 +1,6 @@
+using System.Runtime.CompilerServices;
+using System.Threading;
+using Unity.Burst.CompilerServices;
 using Unity.Mathematics;
 
 namespace UniSplines
@@ -92,11 +95,12 @@ namespace UniSplines
             var scaled = math.clamp(localDistance / length, 0.0, 1.0) * SegmentArc.CellCount;
             var cell = math.clamp((int)scaled, 0, SegmentArc.CellCount - 1);
             var w = (float)(scaled - cell);
-            var coefficients = arc->Cells + cell * 4;
-            var low = coefficients[0];
-            var high = cell == SegmentArc.CellCount - 1 ? 1f : coefficients[4];
-            var u = coefficients[0] + w * (coefficients[1] + w * (coefficients[2] + w * coefficients[3]));
-            var irregular = ((arc->SolveCells >> cell) & 1) != 0;
+            var found = arc->SolveCells == SegmentArc.NoCells ? TemporaryCell(data, segment, cell) : ArcCell.Read(arc, cell);
+            var coefficients = found.Coefficients;
+            var low = coefficients.x;
+            var high = found.High;
+            var u = coefficients.x + w * (coefficients.y + w * (coefficients.z + w * coefficients.w));
+            var irregular = found.Irregular != 0;
             if (!irregular && !data->RefineArcLength) return math.clamp(u, low, high);
             var curve = new ArcLength(data->Segments.Ptr[segment]);
             var step = length / SegmentArc.CellCount;
@@ -111,10 +115,60 @@ namespace UniSplines
         {
             var arc = data->Arcs.Ptr + segment;
             if (arc->Length <= 0f) return 0.0;
+            if (arc->SolveCells == SegmentArc.NoCells) return TemporaryDistance(data, segment, u);
+            return Distance(data, segment, arc, u);
+        }
+
+        [MethodImpl(MethodImplOptions.NoInlining)]
+        static double Distance(SplineData* data, int segment, SegmentArc* arc, float u)
+        {
             var cell = SegmentArc.CellCount - 1;
             while (cell > 0 && arc->Cells[cell * 4] > u) cell--;
             var curve = new ArcLength(data->Segments.Ptr[segment]);
             return cell * ((double)arc->Length / SegmentArc.CellCount) + curve.Between(arc->Cells[cell * 4], u, arc->SplitU);
+        }
+
+        [MethodImpl(MethodImplOptions.NoInlining)]
+        [SkipLocalsInit]
+        static ArcCell TemporaryCell(SplineData* data, int segment, int cell)
+        {
+            SegmentArc built;
+            TemporaryCells(data, segment, &built);
+            return ArcCell.Read(&built, cell);
+        }
+
+        [MethodImpl(MethodImplOptions.NoInlining)]
+        [SkipLocalsInit]
+        static double TemporaryDistance(SplineData* data, int segment, float u)
+        {
+            if (u <= 0f) return 0.0;
+            SegmentArc built;
+            TemporaryCells(data, segment, &built);
+            return Distance(data, segment, &built, u);
+        }
+
+        static void TemporaryCells(SplineData* data, int segment, SegmentArc* arc)
+        {
+            if (data->CellsDemanded == 0 && Interlocked.CompareExchange(ref data->CellsDemanded, 1, 0) == 0) CellDemand.Raise();
+            ArcTableBuilder.Build(data->Segments.Ptr[segment], arc, true);
+        }
+
+        struct ArcCell
+        {
+            public float4 Coefficients;
+            public float High;
+            public int Irregular;
+
+            public static ArcCell Read(SegmentArc* arc, int cell)
+            {
+                var coefficients = arc->Cells + cell * 4;
+                return new ArcCell
+                {
+                    Coefficients = new float4(coefficients[0], coefficients[1], coefficients[2], coefficients[3]),
+                    High = cell == SegmentArc.CellCount - 1 ? 1f : coefficients[4],
+                    Irregular = (arc->SolveCells >> cell) & 1
+                };
+            }
         }
     }
 }

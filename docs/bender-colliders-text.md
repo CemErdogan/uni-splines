@@ -142,6 +142,18 @@ text.Alignment = SplineTextAlignment.Center;
 | `Scale` | `float` | 1 | Scale of the glyphs. |
 | `StartOffset` | `float` | 0 | Distance along the spline from the anchor, in world units. |
 | `VerticalOffset` | `float` | 0 | Shift of the baseline along the spline's up vector. |
+| `VerticalOffsetUnit` | `SplineTextOffsetUnit` | `World` | `World` uses `VerticalOffset` as a world distance. `Text` scales it with the text, so layers of different sizes, such as a face and a shadow, can share one spline. |
 | `Alignment` | `SplineTextAlignment` | `Left` | `Left`, `Center` or `Right`. The text is anchored at the start, the middle or the end of the clip. |
+| `KeepVertexEdits` | `bool` | false | Keep per-character vertex changes that an animator makes after a rebuild. See [animators](#vertex-animators). |
 
 Each glyph is placed by its centre at a distance along the spline and rotated to the spline's frame. The TextMeshPro part was only checked by eye. See [Status](status.md#not-verified).
+
+#### Vertex animators
+
+By default `SplineText` ignores vertex changes made by other scripts. Every rebuild bends the text as TextMeshPro laid it out, and disabling the component restores the original straight text.
+
+Turn on `KeepVertexEdits` for text that an animator changes per character, for example scaling characters to zero for a reveal. Then the changes an animator makes after a `SplineText` rebuild are kept through later rebuilds. A text change or `text.ForceMeshUpdate()` drops them. Disabling the component restores the straight text and keeps the edits. The rebuild of 80 glyphs costs 4.3 µs with it off and 4.5 µs with it on (Mac editor).
+
+- The animator must write straight-pose values, cached before the first bend or read after `ForceMeshUpdate()`. Or it must write bent values read after the latest `SplineText` rebuild.
+- If it writes from a cache taken at an earlier bend while the spline moves, the glyphs keep an offset until the next text change or `ForceMeshUpdate()`.
+- While a tween moves glyphs from a straight-pose cache, the moved glyphs show off the curve until the tween ends.

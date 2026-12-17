@@ -106,7 +106,18 @@ namespace UniSplines
 
         internal override JobHandle Generate(in MeshTarget target, bool parallel)
         {
-            var job = new PathMeshJob
+            var job = CreateJob(target);
+            if (!parallel)
+            {
+                job.Run();
+                return default;
+            }
+            return job.ScheduleParallel(_ringCount, ParallelBatch, default);
+        }
+
+        internal PathMeshJob CreateJob(in MeshTarget target)
+        {
+            return new PathMeshJob
             {
                 Rings = RingPointer,
                 Shape = (float*)_shape.GetUnsafeReadOnlyPtr(),
@@ -116,12 +127,6 @@ namespace UniSplines
                 ShapeLength = _useShapeCurve ? _shape.Length : 0,
                 ShapeExposure = _shapeExposure
             };
-            if (!parallel)
-            {
-                job.Run();
-                return default;
-            }
-            return job.ScheduleParallel(_ringCount, ParallelBatch, default);
         }
     }
 }

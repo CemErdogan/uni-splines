@@ -1,4 +1,5 @@
 using System;
+using System.Runtime.InteropServices;
 using Unity.Collections;
 using Unity.Mathematics;
 
@@ -117,6 +118,19 @@ namespace UniSplines
         public void EvaluateUniform(double from, double to, NativeArray<CurveSample> samples)
         {
             EvaluateUniform(from, to, samples.AsSpan());
+        }
+
+        public void EvaluateAtDistance(double distance, out CurveSample sample)
+        {
+            sample = default;
+            if (Ready()) _native.EvaluateAtDistance(MemoryMarshal.CreateReadOnlySpan(ref distance, 1), MemoryMarshal.CreateSpan(ref sample, 1));
+        }
+
+        public float3 EvaluatePositionAtDistance(double distance)
+        {
+            var position = float3.zero;
+            if (Ready()) _native.EvaluatePositionsAtDistance(MemoryMarshal.CreateReadOnlySpan(ref distance, 1), MemoryMarshal.CreateSpan(ref position, 1));
+            return position;
         }
 
         public void EvaluateAtDistance(ReadOnlySpan<double> distances, Span<CurveSample> samples)

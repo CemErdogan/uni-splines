@@ -68,14 +68,14 @@ namespace UniSplines.Tests
             return Strict(c, from, mid, scale, depth + 1) + Strict(c, mid, to, scale, depth + 1);
         }
 
-        sealed class Reference
+        internal sealed class Reference
         {
             public readonly List<double> Starts = new List<double>();
             public readonly List<double> Cumulative = new List<double> { 0.0 };
             public double Scale;
         }
 
-        static Reference Build(in CubicSegment c)
+        internal static Reference Build(in CubicSegment c)
         {
             var reference = new Reference { Scale = math.length(c.C1.xyz) + math.length(c.C2.xyz) + math.length(c.C3.xyz) };
             var breaks = Breaks(c);
@@ -93,14 +93,14 @@ namespace UniSplines.Tests
             return reference;
         }
 
-        static double At(in CubicSegment c, Reference reference, double u)
+        internal static double At(in CubicSegment c, Reference reference, double u)
         {
             var j = 0;
             while (j < reference.Starts.Count - 2 && reference.Starts[j + 1] <= u) j++;
             return reference.Cumulative[j] + Strict(c, reference.Starts[j], u, reference.Scale, 0);
         }
 
-        static ControlPoint[] Wild(uint seed, int count, float tangent, float zeroInFraction)
+        internal static ControlPoint[] Wild(uint seed, int count, float tangent, float zeroInFraction)
         {
             var random = new Unity.Mathematics.Random(seed);
             var points = new ControlPoint[count];

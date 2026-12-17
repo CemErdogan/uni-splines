@@ -1,4 +1,3 @@
-using System.Collections.Generic;
 using NUnit.Framework;
 using TMPro;
 using Unity.Mathematics;
@@ -8,40 +7,28 @@ namespace UniSplines.Tests
 {
     public class SplineTextTests
     {
-        readonly List<Object> _objects = new List<Object>();
+        readonly TextFixture _fixture = new TextFixture();
+
+        [SetUp]
+        public void SetUp()
+        {
+            _fixture.SetUp();
+        }
 
         [TearDown]
         public void TearDown()
         {
-            for (var i = _objects.Count - 1; i >= 0; i--)
-            {
-                if (_objects[i] != null) Object.DestroyImmediate(_objects[i]);
-            }
-            _objects.Clear();
+            _fixture.TearDown();
         }
 
         TextMeshPro CreateText(string content)
         {
-            if (TMP_Settings.instance == null || TMP_Settings.defaultFontAsset == null) Assert.Ignore("TMP Essential Resources are not imported");
-            var gameObject = new GameObject("Text");
-            _objects.Add(gameObject);
-            var text = gameObject.AddComponent<TextMeshPro>();
-            text.fontSize = 2f;
-            text.text = content;
-            text.ForceMeshUpdate(true);
-            return text;
+            return _fixture.Text(content);
         }
 
         SplineContainer CreateSpline()
         {
-            var spline = new GameObject("Spline").AddComponent<SplineContainer>();
-            _objects.Add(spline.gameObject);
-            spline.SampleRate = 40;
-            var points = new ControlPoint[5];
-            for (var i = 0; i < points.Length; i++) points[i] = new ControlPoint(new float3(i * 4f, math.sin(i * 0.8f) * 2f, 0f)) { Normal = new float3(0f, 0f, -1f) };
-            spline.SetPoints(points);
-            spline.RebuildImmediate();
-            return spline;
+            return _fixture.Spline();
         }
 
         double[] BaselineDistances(TextMeshPro text, SplineContainer spline, Vector3[] straight, Vector3[] bent)
@@ -129,6 +116,31 @@ namespace UniSplines.Tests
             user.RebuildImmediate();
             var restored = text.mesh.vertices;
             for (var i = 0; i < straight.Length; i++) Assert.That(Vector3.Distance(straight[i], restored[i]), Is.LessThan(1e-5f));
+        }
+
+        [Test]
+        public void VerticalOffsetInTextUnitsScalesWithTheTextAndWorldUnitsDoNot([Values] SplineTextOffsetUnit unit)
+        {
+            var text = CreateText("AB");
+            var user = text.gameObject.AddComponent<SplineText>();
+            user.Spline = CreateSpline();
+            user.StartOffset = 1f;
+            user.VerticalOffsetUnit = unit;
+            float Lift(float scale, float transformScale)
+            {
+                text.transform.localScale = Vector3.one * transformScale;
+                user.Scale = scale;
+                user.VerticalOffset = 0f;
+                user.RebuildImmediate();
+                var low = text.transform.TransformPoint(text.textInfo.meshInfo[0].vertices[0]);
+                user.VerticalOffset = 0.5f;
+                user.RebuildImmediate();
+                return Vector3.Distance(low, text.transform.TransformPoint(text.textInfo.meshInfo[0].vertices[0]));
+            }
+            var follows = unit == SplineTextOffsetUnit.Text ? 2f : 1f;
+            Assert.That(Lift(1f, 1f), Is.EqualTo(0.5f).Within(1e-4f));
+            Assert.That(Lift(2f, 1f), Is.EqualTo(0.5f * follows).Within(1e-4f));
+            Assert.That(Lift(1f, 2f), Is.EqualTo(0.5f * follows).Within(1e-4f));
         }
     }
 }

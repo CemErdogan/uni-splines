@@ -54,7 +54,8 @@ namespace UniSplines
                 KnotParameterization = 0.5f,
                 SampleRate = DefaultSampleRate,
                 AdaptiveAngle = DefaultAdaptiveAngle,
-                BakeSamples = true
+                BakeSamples = true,
+                InverseCells = true
             };
             _data->Distances.Add(0.0);
             _data->Buckets.Add(0);
@@ -202,6 +203,21 @@ namespace UniSplines
                 _data->SampleMode = value;
                 _data->OutputChanged = true;
             }
+        }
+
+        internal bool InverseCells
+        {
+            get => _data->InverseCells;
+            set => _data->InverseCells = value;
+        }
+
+        internal bool MissingCells => _data->MissingCells;
+
+        internal bool CellsDemanded => _data->CellsDemanded != 0;
+
+        internal void FillMissingCells()
+        {
+            SplineBuilder.FillMissingCells(_data);
         }
 
         public bool RefineArcLength

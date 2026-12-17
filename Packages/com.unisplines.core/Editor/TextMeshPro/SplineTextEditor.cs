@@ -8,7 +8,7 @@ namespace UniSplines.Editor
     [CanEditMultipleObjects]
     public sealed class SplineTextEditor : SplineConsumerEditor
     {
-        public static readonly string[] Fields = { "_scale", "_startOffset", "_verticalOffset", "_alignment" };
+        public static readonly string[] Fields = { "_scale", "_startOffset", "_verticalOffset", "_verticalOffsetUnit", "_alignment", "_keepVertexEdits" };
 
         public override void OnInspectorGUI()
         {
@@ -17,10 +17,7 @@ namespace UniSplines.Editor
             EditorGUILayout.LabelField("Text", EditorStyles.boldLabel);
             EditorGUI.indentLevel++;
             DrawTextWarning();
-            EditorGUILayout.PropertyField(serializedObject.FindProperty(Fields[0]));
-            EditorGUILayout.PropertyField(serializedObject.FindProperty(Fields[1]));
-            EditorGUILayout.PropertyField(serializedObject.FindProperty(Fields[2]));
-            EditorGUILayout.PropertyField(serializedObject.FindProperty(Fields[3]));
+            for (var i = 0; i < Fields.Length; i++) EditorGUILayout.PropertyField(serializedObject.FindProperty(Fields[i]));
             EditorGUI.indentLevel--;
             DrawModifierSection();
             serializedObject.ApplyModifiedProperties();

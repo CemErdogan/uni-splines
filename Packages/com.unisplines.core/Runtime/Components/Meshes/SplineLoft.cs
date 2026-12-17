@@ -185,7 +185,6 @@ namespace UniSplines
 
         internal override JobHandle Generate(in MeshTarget target, bool parallel)
         {
-            var color = Color;
             var positions = new LoftPositionJob
             {
                 Rails = _railSamples.GetUnsafePtr(),
@@ -199,7 +198,21 @@ namespace UniSplines
                 Subdivisions = _subdivisions,
                 Interpolation = _interpolation
             };
-            var surface = new LoftSurfaceJob
+            var surface = CreateSurfaceJob(target);
+            if (!parallel)
+            {
+                positions.Run();
+                surface.Run();
+                return default;
+            }
+            var placed = positions.ScheduleParallel(_columns, ParallelBatch, default);
+            return surface.ScheduleParallel(_rows, 4, placed);
+        }
+
+        internal LoftSurfaceJob CreateSurfaceJob(in MeshTarget target)
+        {
+            var color = Color;
+            return new LoftSurfaceJob
             {
                 Positions = _positions.GetUnsafePtr(),
                 Ups = _ups.GetUnsafePtr(),
@@ -212,14 +225,6 @@ namespace UniSplines
                 AutomaticNormals = _automaticNormals,
                 Uniform = UVMode == UVMode.UniformClip || UVMode == UVMode.UniformClamp
             };
-            if (!parallel)
-            {
-                positions.Run();
-                surface.Run();
-                return default;
-            }
-            var placed = positions.ScheduleParallel(_columns, ParallelBatch, default);
-            return surface.ScheduleParallel(_rows, 4, placed);
         }
     }
 }

@@ -27,6 +27,7 @@ The repository is at [github.com/CemErdogan/uni-splines](https://github.com/CemE
 | Add regions, triggers or junctions | [Modifiers, triggers, nodes](modifiers-triggers-nodes.md) |
 | Use the editor tools | [Editor](editor.md) |
 | Write code that creates or edits splines | [Scripting](scripting.md) |
+| Drive a spline from a simulation every frame | [Simulation-driven splines](simulation-driven-splines.md) |
 | Use DOTS | [Entities](entities.md) |
 | See the numbers against Dreamteck Splines | [Performance](performance.md) |
 | Read the maths | [Mathematics](mathematics.md) |

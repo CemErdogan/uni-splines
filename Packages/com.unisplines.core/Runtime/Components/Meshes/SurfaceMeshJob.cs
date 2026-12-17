@@ -70,11 +70,9 @@ namespace UniSplines
             if (walls) BuildRings(normal);
             var nearNormal = normal;
             if (walls && math.dot(Rings[1].Translation + math.mul(Rings[1].Rotation, center) - center, normal) > 0f) nearNormal = -normal;
-            for (var i = 0; i < n; i++)
-            {
-                var uv = (float2)Points[i] - uvMin;
-                Target.Write(i, Positions[i], nearNormal, axisU, axisV, VertexColor(i), uv);
-            }
+            var nearLocal = Target.LocalNormal(nearNormal);
+            var nearTangent = CapTangent(Target, nearLocal, Target.LocalDirection(axisU), Target.LocalDirection(axisV));
+            for (var i = 0; i < n; i++) WriteCap(i, Target.LocalPosition(Positions[i]), nearLocal, nearTangent, VertexColor(i), (float2)Points[i] - uvMin);
             var output = 0;
             var up = math.dot(nearNormal, normal) > 0f;
             for (var t = 0; t < triangleCount; t++)
@@ -89,14 +87,11 @@ namespace UniSplines
             if (walls)
             {
                 var last = Rings[RingCount - 1];
-                var farNormal = math.mul(last.Rotation, -nearNormal);
-                var farU = math.mul(last.Rotation, axisU);
-                var farV = math.mul(last.Rotation, axisV);
-                for (var i = 0; i < n; i++)
-                {
-                    var uv = (float2)Points[i] - uvMin;
-                    Target.Write(n + i, math.mul(last.Rotation, Positions[i]) + last.Translation, farNormal, farU, farV, VertexColor(i), uv);
-                }
+                var farLocal = Target.LocalNormal(math.mul(last.Rotation, -nearNormal));
+                var farTangent = CapTangent(Target, farLocal, Target.LocalDirection(math.mul(last.Rotation, axisU)), Target.LocalDirection(math.mul(last.Rotation, axisV)));
+                var farRotation = math.mul(Target.Direction, last.Rotation);
+                var farOffset = Target.LocalPosition(last.Translation);
+                for (var i = 0; i < n; i++) WriteCap(n + i, math.mul(farRotation, Positions[i]) + farOffset, farLocal, farTangent, VertexColor(i), (float2)Points[i] - uvMin);
                 for (var t = 0; t < triangleCount; t++)
                 {
                     var a = Triangles[t * 3] + n;
@@ -109,6 +104,25 @@ namespace UniSplines
                 output = WriteWalls(normal, counterClockwise, output);
             }
             Target.Result->IndexCount = output;
+        }
+
+        void WriteCap(int index, float3 position, float3 normal, float4 tangent, uint color, float2 uv)
+        {
+            Target.Vertices[index] = new MeshVertex
+            {
+                Position = position,
+                Normal = normal,
+                Tangent = tangent,
+                Color = color,
+                Uv = Target.Uv.Apply(uv)
+            };
+        }
+
+        static float4 CapTangent(in MeshTarget target, float3 normal, float3 alongU, float3 alongV)
+        {
+            if (target.SkipTangents != 0) return float4.zero;
+            target.Uv.Derivatives(alongU, alongV, out var along, out var across);
+            return MeshTarget.Tangent(normal, along, across);
         }
 
         uint VertexColor(int index)
@@ -171,6 +185,13 @@ namespace UniSplines
             }
         }
 
+        float3 WallNormal(float3x3 normalRotation, float3x3 rotation, float3 normal)
+        {
+            var local = math.mul(normalRotation, normal);
+            var lengthSq = math.dot(local, local);
+            return lengthSq >= SplineMath.DirectionEpsilonSq ? SplineMath.UnitOr(local, local) : Target.LocalNormal(math.mul(rotation, normal));
+        }
+
         static float3x3 Frame(in CurveSample sample)
         {
             var forward = SplineMath.UnitOr(sample.Forward, new float3(0f, 0f, 1f));
@@ -198,26 +219,55 @@ namespace UniSplines
             Distances[0] = 0f;
             for (var i = 1; i <= n; i++) Distances[i] = Distances[i - 1] + math.distance(Positions[i % n], Positions[i - 1]);
             var first = 2 * n;
-            var sideTarget = Target;
-            sideTarget.Uv = SideUv;
+            var direction = Target.Direction;
+            var inverse = math.select(1f / SideUv.Scale, 0f, math.abs(SideUv.Scale) < 1e-12f);
+            var rotation = SideUv.Rotation;
+            var tangents = Target.SkipTangents == 0;
             for (var k = 0; k < RingCount; k++)
             {
                 var ring = Rings[k];
-                var row = first + k * 2 * n;
+                var vertices = Target.Vertices + first + k * 2 * n;
+                var localRotation = math.mul(direction, ring.Rotation);
+                var normalRotation = math.mul(Target.NormalToLocal, ring.Rotation);
+                var offset = Target.LocalPosition(ring.Translation);
+                var localDirection = math.mul(direction, ring.Direction);
+                var tangentV = localDirection * -(rotation.y * inverse.y);
+                var bitangentV = localDirection * (rotation.x * inverse.y);
                 for (var i = 0; i < n; i++)
                 {
                     var incoming = EdgeNormals[(i + n - 1) % n];
                     var outgoing = EdgeNormals[i];
                     var smooth = math.dot(incoming, outgoing) >= SmoothCosine;
                     var blended = SplineMath.UnitOr(incoming + outgoing, outgoing);
-                    var position = math.mul(ring.Rotation, Positions[i]) + ring.Translation;
+                    var position = math.mul(localRotation, Positions[i]) + offset;
                     var vertexColor = VertexColor(i);
-                    var alongIn = math.mul(ring.Rotation, SplineMath.UnitOr(Positions[i] - Positions[(i + n - 1) % n], incoming));
-                    var alongOut = math.mul(ring.Rotation, SplineMath.UnitOr(Positions[(i + 1) % n] - Positions[i], outgoing));
-                    var normalIn = math.mul(ring.Rotation, smooth ? blended : incoming);
-                    var normalOut = math.mul(ring.Rotation, smooth ? blended : outgoing);
-                    sideTarget.Write(row + 2 * i, position, normalIn, alongIn, ring.Direction, vertexColor, new float2(i == 0 ? Distances[n] : Distances[i], ring.V));
-                    sideTarget.Write(row + 2 * i + 1, position, normalOut, alongOut, ring.Direction, vertexColor, new float2(Distances[i], ring.V));
+                    var normalIn = WallNormal(normalRotation, ring.Rotation, smooth ? blended : incoming);
+                    var normalOut = WallNormal(normalRotation, ring.Rotation, smooth ? blended : outgoing);
+                    var tangentIn = float4.zero;
+                    var tangentOut = float4.zero;
+                    if (tangents)
+                    {
+                        var alongIn = math.mul(localRotation, SplineMath.UnitOr(Positions[i] - Positions[(i + n - 1) % n], incoming));
+                        var alongOut = math.mul(localRotation, SplineMath.UnitOr(Positions[(i + 1) % n] - Positions[i], outgoing));
+                        tangentIn = MeshTarget.Tangent(normalIn, alongIn * (rotation.x * inverse.x) + tangentV, alongIn * (rotation.y * inverse.x) + bitangentV);
+                        tangentOut = MeshTarget.Tangent(normalOut, alongOut * (rotation.x * inverse.x) + tangentV, alongOut * (rotation.y * inverse.x) + bitangentV);
+                    }
+                    vertices[2 * i] = new MeshVertex
+                    {
+                        Position = position,
+                        Normal = normalIn,
+                        Tangent = tangentIn,
+                        Color = vertexColor,
+                        Uv = SideUv.Apply(new float2(i == 0 ? Distances[n] : Distances[i], ring.V))
+                    };
+                    vertices[2 * i + 1] = new MeshVertex
+                    {
+                        Position = position,
+                        Normal = normalOut,
+                        Tangent = tangentOut,
+                        Color = vertexColor,
+                        Uv = SideUv.Apply(new float2(Distances[i], ring.V))
+                    };
                 }
             }
             for (var k = 0; k + 1 < RingCount; k++)

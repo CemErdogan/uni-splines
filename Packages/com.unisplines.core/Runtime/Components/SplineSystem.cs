@@ -21,6 +21,7 @@ namespace UniSplines
 
         static readonly List<SplineContainer> DirtyQueue = new List<SplineContainer>();
         static readonly List<SplineContainer> ParallelBatch = new List<SplineContainer>();
+        static readonly List<SplineContainer> WithoutCells = new List<SplineContainer>();
         static readonly List<SplineContainer>[] Tracked =
         {
             new List<SplineContainer>(),
@@ -41,13 +42,15 @@ namespace UniSplines
         static readonly List<SplineNode> Nodes = new List<SplineNode>();
         static readonly List<SplineBlend> Morphs = new List<SplineBlend>();
 
-#if UNITY_EDITOR
+#if UNITY_EDITOR || UNISPLINES_PHASE_TIMING
         internal static int ParallelRebuildCost = DefaultParallelRebuildCost;
+#else
+        const int ParallelRebuildCost = DefaultParallelRebuildCost;
+#endif
+#if UNITY_EDITOR
         internal static int VisitCount;
         internal static int RebuildCount;
         internal static int ParallelRebuildCount;
-#else
-        const int ParallelRebuildCost = DefaultParallelRebuildCost;
 #endif
 
         struct SplineUpdateStep
@@ -79,6 +82,7 @@ namespace UniSplines
 #endif
             ParallelBatch.Clear();
             PruneQueue();
+            PruneWithoutCells();
             for (var list = 0; list < TrackListCount; list++) PruneTracked(list);
             for (var list = 0; list < UserListCount; list++) PruneUsers(list);
             PruneNodes();
@@ -95,6 +99,7 @@ namespace UniSplines
         internal static void Remove(SplineContainer container)
         {
             Untrack(container);
+            TrackCells(container, false);
             if (container.QueueIndex < 0) return;
             if (container.QueueIndex < DirtyQueue.Count && ReferenceEquals(DirtyQueue[container.QueueIndex], container)) DirtyQueue[container.QueueIndex] = null;
             container.QueueIndex = -1;
@@ -105,6 +110,34 @@ namespace UniSplines
             if (container.QueueIndex >= 0) return;
             container.QueueIndex = DirtyQueue.Count;
             DirtyQueue.Add(container);
+        }
+
+        internal static void TrackCells(SplineContainer container, bool missing)
+        {
+            if (missing == container.CellsIndex >= 0) return;
+            if (missing)
+            {
+                container.CellsIndex = WithoutCells.Count;
+                WithoutCells.Add(container);
+                return;
+            }
+            var last = WithoutCells.Count - 1;
+            var moved = WithoutCells[last];
+            WithoutCells[container.CellsIndex] = moved;
+            moved.CellsIndex = container.CellsIndex;
+            WithoutCells.RemoveAt(last);
+            container.CellsIndex = -1;
+        }
+
+        static void HealDemanded()
+        {
+            if (!CellDemand.Raised || !CellDemand.Take()) return;
+            for (var i = WithoutCells.Count - 1; i >= 0; i--)
+            {
+                if (i >= WithoutCells.Count) continue;
+                var container = WithoutCells[i];
+                if (!container.IsDirty) container.HealCells();
+            }
         }
 
         internal static void Retrack(SplineContainer container)
@@ -202,12 +235,25 @@ namespace UniSplines
 
         internal static void Step(UpdateMode phase)
         {
+#if UNISPLINES_PHASE_TIMING
+            var started = SplinePhaseTiming.Now;
+#endif
             TickNodes(phase);
             TickMorphs(phase);
             PollTransforms(phase);
+#if UNISPLINES_PHASE_TIMING
+            var rebuild = SplinePhaseTiming.Now;
+#endif
             RebuildQueued(phase);
+            HealDemanded();
+#if UNISPLINES_PHASE_TIMING
+            SplinePhaseTiming.Rebuild += SplinePhaseTiming.Now - rebuild;
+#endif
             TickUsers(phase);
             TracerBatch.Step(phase);
+#if UNISPLINES_PHASE_TIMING
+            SplinePhaseTiming.Step += SplinePhaseTiming.Now - started;
+#endif
         }
 
         static void PollTransforms(UpdateMode phase)
@@ -294,7 +340,13 @@ namespace UniSplines
                     ParallelBatch.Add(container);
                     continue;
                 }
+#if UNISPLINES_PHASE_TIMING
+                var flushed = SplinePhaseTiming.Now;
+#endif
                 container.Flush();
+#if UNISPLINES_PHASE_TIMING
+                SplinePhaseTiming.RebuildSerial += SplinePhaseTiming.Now - flushed;
+#endif
 #if UNITY_EDITOR
                 RebuildCount++;
 #endif
@@ -320,13 +372,22 @@ namespace UniSplines
             var count = ParallelBatch.Count;
             if (count < MinParallelSplines)
             {
+#if UNISPLINES_PHASE_TIMING
+                var flushed = SplinePhaseTiming.Now;
+#endif
                 for (var i = 0; i < count; i++) ParallelBatch[i].Flush();
+#if UNISPLINES_PHASE_TIMING
+                SplinePhaseTiming.RebuildSerial += SplinePhaseTiming.Now - flushed;
+#endif
 #if UNITY_EDITOR
                 RebuildCount += count;
 #endif
                 ParallelBatch.Clear();
                 return;
             }
+#if UNISPLINES_PHASE_TIMING
+            var prepared = SplinePhaseTiming.Now;
+#endif
             var splines = new NativeArray<NativeSpline>(count, Allocator.TempJob, NativeArrayOptions.UninitializedMemory);
             var changed = new NativeArray<bool>(count, Allocator.TempJob, NativeArrayOptions.UninitializedMemory);
             for (var i = 0; i < count; i++)
@@ -335,10 +396,21 @@ namespace UniSplines
                 container.PrepareRebuild();
                 splines[i] = container.NativeHandle;
             }
+#if UNISPLINES_PHASE_TIMING
+            var scheduled = SplinePhaseTiming.Now;
+            SplinePhaseTiming.RebuildPrepare += scheduled - prepared;
+#endif
             new SplineRebuildJob { Splines = splines, Changed = changed }.Schedule(count, 1).Complete();
+#if UNISPLINES_PHASE_TIMING
+            var completed = SplinePhaseTiming.Now;
+            SplinePhaseTiming.RebuildJob += completed - scheduled;
+#endif
             for (var i = 0; i < count; i++) ParallelBatch[i].FinishRebuild(changed[i]);
             splines.Dispose();
             changed.Dispose();
+#if UNISPLINES_PHASE_TIMING
+            SplinePhaseTiming.RebuildFinish += SplinePhaseTiming.Now - completed;
+#endif
 #if UNITY_EDITOR
             RebuildCount += count;
             ParallelRebuildCount += count;
@@ -441,6 +513,23 @@ namespace UniSplines
                 user.TickIndex = write++;
             }
             list.RemoveRange(write, list.Count - write);
+        }
+
+        static void PruneWithoutCells()
+        {
+            var write = 0;
+            for (var read = 0; read < WithoutCells.Count; read++)
+            {
+                var container = WithoutCells[read];
+                if (container == null || !container.HasNative)
+                {
+                    if (!ReferenceEquals(container, null)) container.CellsIndex = -1;
+                    continue;
+                }
+                WithoutCells[write] = container;
+                container.CellsIndex = write++;
+            }
+            WithoutCells.RemoveRange(write, WithoutCells.Count - write);
         }
 
         static void PruneQueue()

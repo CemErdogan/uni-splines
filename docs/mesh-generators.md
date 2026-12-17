@@ -105,6 +105,12 @@ tube.CapMode = TubeCapMode.Round;
 tube.Size = 0.5f;
 ```
 
+A gap cuts the tube without a second object. `GapFrom` and `GapTo` are percent of the clipped range, and `SetGap(from, to)` sets both. The gap is empty when `from` is not below `to`, which is the default. The result is one mesh and one renderer in two pieces, each capped with `CapMode` at the gap edges. UVs stay as if there were no gap. On a closed spline the loop opens at the gap. With `NormalMethod.Recalculate`, normals are not averaged across the seam while a gap is set. Rebuilding costs about the same as two clipped tubes (0.90 ms against 0.92 ms for 10 000 samples with 16 sides, parallel, Mac editor). It saves a mesh, a renderer, a material and a draw call. See [Simulation-driven splines](simulation-driven-splines.md).
+
+```csharp
+tube.SetGap(0.45, 0.55);
+```
+
 ### SplineSurface
 
 ![SplineSurface](assets/generator-surface.gif)
@@ -164,7 +170,7 @@ All generators share these.
 | `Offset` | zero | Shift in the sample's right, up and forward directions. |
 | `Rotation` | 0 | Roll in degrees around the forward direction. |
 | `DoubleSided`, `FlipFaces` | false | Add a back face, or reverse the winding. |
-| `CalculateTangents` | true | Write tangents. |
+| `CalculateTangents` | true | Write tangents. When false, the mesh job skips the tangent work. |
 | `NormalMethod` | `SplineNormals` | `SplineNormals` uses the frame. `Recalculate` recomputes normals from the triangles, and also smooths the seam where a closed tube or path mesh meets itself. |
 | `UVMode`, `UVScale`, `UVOffset`, `UVRotation` | `Clip` | See [UV modes](#uv-modes). |
 | `MeshScaleRegion` | empty | Regions that scale the mesh. |

@@ -15,6 +15,8 @@ In Unity 6.3 open Window > Package Management > Package Manager, click "+", choo
 https://github.com/CemErdogan/uni-splines.git?path=/Packages/com.unisplines.core
 ```
 
+To pin a release, add `#v0.2.0` to the end of the URL.
+
 Unity installs the dependencies for you. The Entities and TextMeshPro assemblies compile only when `com.unity.entities` or TextMeshPro are in the project. See [Entities](entities.md).
 
 ## First spline in the editor

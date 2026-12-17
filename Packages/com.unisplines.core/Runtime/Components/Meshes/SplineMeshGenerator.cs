@@ -205,6 +205,8 @@ namespace UniSplines
 
         internal NativeArray<int> RawIndices => _indices;
 
+        internal MeshCounts PreparedCounts;
+
         internal NativeArray<SweepRing> RingArray => _rings.IsCreated ? _rings.AsArray() : default;
 
         internal bool HasBuffers => _vertices.IsCreated || _indices.IsCreated || _rings.IsCreated;
@@ -213,6 +215,8 @@ namespace UniSplines
         internal virtual bool AppliesSurfaceOptions => true;
 
         internal virtual bool InflatesBounds => false;
+
+        internal virtual bool WritesBounds => false;
 
         internal NativeList<int> SubMeshStarts => _subMeshStarts;
 
@@ -342,54 +346,46 @@ namespace UniSplines
 #if UNITY_EDITOR
             _buildStarted = System.Diagnostics.Stopwatch.GetTimestamp();
 #endif
-            var local = (float4x4)transform.worldToLocalMatrix;
-            _builtWorldToLocal = local;
+            _builtWorldToLocal = (float4x4)transform.worldToLocalMatrix;
             SyncInputs();
             SyncScaleKeys();
             var samples = Samples;
             if (_mesh == null || !samples.IsCreated || samples.Length < 2 || Spline == null) return;
             _subMeshStarts.Clear();
             _subMeshStarts.Add(0);
+#if UNISPLINES_PHASE_TIMING
+            var prepared = SplinePhaseTiming.Now;
+#endif
             var counts = Prepare(samples);
+#if UNITY_EDITOR
+            PreparedCounts = counts;
+#endif
+#if UNISPLINES_PHASE_TIMING
+            var generated = SplinePhaseTiming.Now;
+            SplinePhaseTiming.Prepare += generated - prepared;
+#endif
             if (counts.Vertices <= 0 || counts.Indices <= 0) return;
-            var surface = AppliesSurfaceOptions;
-            var copies = surface && _doubleSided ? 2 : 1;
+            var copies = AppliesSurfaceOptions && _doubleSided ? 2 : 1;
             EnsureCapacity(counts.Vertices * copies, counts.Indices * copies);
             var result = (MeshResult*)_result.GetUnsafePtr();
             result->IndexCount = counts.Indices;
-            var target = new MeshTarget
-            {
-                Vertices = (MeshVertex*)_vertices.GetUnsafePtr(),
-                Indices = (int*)_indices.GetUnsafePtr(),
-                Result = result,
-                WorldToLocal = local,
-                NormalToLocal = math.transpose(new float3x3((float4x4)transform.localToWorldMatrix)),
-                Uv = new UVTransform(_uvScale, _uvOffset, _uvRotation)
-            };
+            var target = CreateTarget((MeshVertex*)_vertices.GetUnsafePtr(), (int*)_indices.GetUnsafePtr(), result);
             var parallel = _multithreaded;
+#if UNISPLINES_PHASE_TIMING
+            generated = SplinePhaseTiming.Now;
+#endif
             var handle = Generate(target, parallel);
-            var finish = new MeshFinishJob
-            {
-                Vertices = target.Vertices,
-                Indices = target.Indices,
-                Result = result,
-                SubMeshStarts = _subMeshStarts.GetUnsafePtr(),
-                SubMeshCount = _subMeshStarts.Length,
-                VertexCount = counts.Vertices,
-                IndexCount = counts.Indices,
-                SeamRowWidth = counts.SeamRowWidth,
-                SeamRowCount = counts.SeamRowCount,
-                LoopRowWidth = counts.LoopRowWidth,
-                RecalculateNormals = surface && _normalMethod == NormalMethod.Recalculate,
-                CalculateTangents = !surface || _calculateTangents,
-                FlipFaces = surface && _flipFaces,
-                DoubleSided = surface && _doubleSided,
-                InflateByTangentW = InflatesBounds,
-                DynamicIndexCount = counts.DynamicIndexCount,
-                ForceUInt32 = _indexFormat == MeshIndexFormat.UInt32
-            };
+#if UNISPLINES_PHASE_TIMING
+            var finished = SplinePhaseTiming.Now;
+            SplinePhaseTiming.MeshJob += finished - generated;
+#endif
+            var finish = CreateFinishJob(target, counts, parallel);
             if (parallel) finish.Schedule(handle).Complete();
             else finish.Run();
+#if UNISPLINES_PHASE_TIMING
+            if (parallel) SplinePhaseTiming.JobWait += SplinePhaseTiming.Now - finished;
+            else SplinePhaseTiming.FinishJob += SplinePhaseTiming.Now - finished;
+#endif
             _generated = true;
         }
 
@@ -408,6 +404,46 @@ namespace UniSplines
 #endif
             MarkColliderPending();
             RefreshCollider();
+        }
+
+        internal MeshTarget CreateTarget(MeshVertex* vertices, int* indices, MeshResult* result)
+        {
+            return new MeshTarget
+            {
+                Vertices = vertices,
+                Indices = indices,
+                Result = result,
+                WorldToLocal = _builtWorldToLocal,
+                NormalToLocal = math.transpose(new float3x3((float4x4)transform.localToWorldMatrix)),
+                Uv = new UVTransform(_uvScale, _uvOffset, _uvRotation),
+                SkipTangents = (byte)(AppliesSurfaceOptions && !_calculateTangents ? 1 : 0)
+            };
+        }
+
+        internal MeshFinishJob CreateFinishJob(in MeshTarget target, in MeshCounts counts, bool parallel)
+        {
+            var surface = AppliesSurfaceOptions;
+            return new MeshFinishJob
+            {
+                Vertices = target.Vertices,
+                Indices = target.Indices,
+                Result = target.Result,
+                SubMeshStarts = _subMeshStarts.GetUnsafePtr(),
+                SubMeshCount = _subMeshStarts.Length,
+                VertexCount = counts.Vertices,
+                IndexCount = counts.Indices,
+                SeamRowWidth = counts.SeamRowWidth,
+                SeamRowCount = counts.SeamRowCount,
+                LoopRowWidth = counts.LoopRowWidth,
+                RecalculateNormals = surface && _normalMethod == NormalMethod.Recalculate,
+                CalculateTangents = !surface || _calculateTangents,
+                FlipFaces = surface && _flipFaces,
+                DoubleSided = surface && _doubleSided,
+                InflateByTangentW = InflatesBounds,
+                DynamicIndexCount = counts.DynamicIndexCount,
+                ForceUInt32 = _indexFormat == MeshIndexFormat.UInt32,
+                BoundsWritten = !parallel && WritesBounds
+            };
         }
 
         internal int BuildRings(NativeArray<CurveSample> samples, bool duplicateCorners, bool miterCorners, bool miterBends, bool clampToCurvature, out int stripCount)
@@ -439,6 +475,8 @@ namespace UniSplines
         }
 
         internal SweepRing* RingPointer => _rings.GetUnsafePtr();
+
+        internal UnsafeList<SweepRing>* RingList => _rings.GetUnsafeList();
 
         internal bool LoopsFully => Spline.Closed && Clip.IsFull;
 
@@ -509,12 +547,19 @@ namespace UniSplines
 
         void Write(Mesh mesh, int vertexCount, int indexCount, UnityEngine.Rendering.IndexFormat format, bool fresh)
         {
+#if UNISPLINES_PHASE_TIMING
+            var vertices = SplinePhaseTiming.Now;
+#endif
             if (fresh || vertexCount != _uploadedVertexCount)
             {
                 mesh.SetVertexBufferParams(vertexCount, VertexLayout);
                 if (!fresh) _uploadedVertexCount = vertexCount;
             }
             mesh.SetVertexBufferData(_vertices, 0, 0, vertexCount, 0, UploadFlags);
+#if UNISPLINES_PHASE_TIMING
+            var indices = SplinePhaseTiming.Now;
+            SplinePhaseTiming.UploadVertices += indices - vertices;
+#endif
             if (fresh || indexCount != _uploadedIndexCount || format != _uploadedFormat)
             {
                 mesh.SetIndexBufferParams(indexCount, format);
@@ -526,6 +571,10 @@ namespace UniSplines
             }
             if (format == UnityEngine.Rendering.IndexFormat.UInt16) mesh.SetIndexBufferData(_indices.Reinterpret<ushort>(sizeof(int)), 0, 0, indexCount, UploadFlags);
             else mesh.SetIndexBufferData(_indices, 0, 0, indexCount, UploadFlags);
+#if UNISPLINES_PHASE_TIMING
+            var subMeshes = SplinePhaseTiming.Now;
+            SplinePhaseTiming.UploadIndices += subMeshes - indices;
+#endif
             var subMeshCount = _subMeshes.Length;
             if (mesh.subMeshCount != subMeshCount) mesh.subMeshCount = subMeshCount;
             for (var k = 0; k < subMeshCount; k++)
@@ -534,6 +583,9 @@ namespace UniSplines
                 mesh.SetSubMesh(k, new SubMeshDescriptor(range.x, range.y) { bounds = _bounds, firstVertex = 0, vertexCount = vertexCount }, UploadFlags);
             }
             mesh.bounds = _bounds;
+#if UNISPLINES_PHASE_TIMING
+            SplinePhaseTiming.UploadSubMeshes += SplinePhaseTiming.Now - subMeshes;
+#endif
         }
 
         void Clear()

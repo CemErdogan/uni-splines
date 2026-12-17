@@ -6,7 +6,6 @@ namespace UniSplines
 {
     public static partial class SplineOps
     {
-        const float MinKnotIntervalSq = 1e-12f;
         const float SplitEndTolerance = 1e-5f;
 
         public static int Insert(ReadOnlySpan<ControlPoint> points, SplineType type, bool closed, float knotParameterization, int segment, float u, NativeList<ControlPoint> output)
@@ -178,19 +177,14 @@ namespace UniSplines
             var x0 = ControlPosition(points, closed, index - 1);
             var x1 = ControlPosition(points, closed, index);
             var x2 = ControlPosition(points, closed, index + 1);
-            var halfAlpha = math.saturate(knotParameterization) * 0.5f;
-            var d0 = KnotInterval(x0, x1, halfAlpha);
-            var d1 = KnotInterval(x1, x2, halfAlpha);
+            var alpha = math.saturate(knotParameterization);
+            var d0 = SplineMath.KnotInterval(x0, x1, alpha);
+            var d1 = SplineMath.KnotInterval(x1, x2, alpha);
             var v0 = (x1 - x0) / d0;
             var v1 = (x2 - x1) / d1;
             var tangent = (d1 * v0 + d0 * v1) / (d0 + d1);
             tangentIn = -tangent * (d0 / 3f);
             tangentOut = tangent * (d1 / 3f);
-        }
-
-        static float KnotInterval(float3 a, float3 b, float halfAlpha)
-        {
-            return math.pow(math.max(math.distancesq(a, b), MinKnotIntervalSq), halfAlpha);
         }
 
         static float3 ControlPosition(ReadOnlySpan<ControlPoint> points, bool closed, int index)

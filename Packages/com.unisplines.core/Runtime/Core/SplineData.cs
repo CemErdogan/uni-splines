@@ -52,10 +52,15 @@ namespace UniSplines
         public bool OutputChanged;
         public bool TransformChanged;
         public bool SampleCountChanged;
+        public bool InverseCells;
+        public bool MissingCells;
+        public int CellsDemanded;
         public double BucketDrift;
         public int DirtyFirst;
         public int DirtyLast;
         public uint Version;
+
+        public bool WantsCells => InverseCells || CellsDemanded != 0 || SampleMode == SampleMode.Uniform;
 
         public CubicSegment* WorldSegments => Transform.RigidIsIdentity ? Segments.Ptr : RigidSegments.Ptr;
 

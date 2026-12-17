@@ -28,6 +28,17 @@ spline.Closed = false;
 - The `space` argument defaults to `SplineSpace.World`.
 - `SetPoint` and the per-field setters rebuild only the affected segments.
 
+## Following a polyline
+
+`SetPolyline` fits a raw polyline from a simulation to the spline in one Burst call, with smoothing and stable normals. It returns `false` and rebuilds nothing when no vertex moved more than `Tolerance`.
+
+```csharp
+var fit = new PolylineFit { Spacing = 0.25f, SmoothPasses = 2, Smoothing = 0.5f, PinnedEnds = 1, Tolerance = 0.001f, StartUp = new float3(0f, 1f, 0f) };
+spline.SetPolyline(vertices, fit);
+```
+
+`EvaluateAtDistance(distance, out sample)` and `EvaluatePositionAtDistance(distance)` query by world distance. Container queries rebuild a dirty spline first, and `RebuildImmediate()` forces it. See [Simulation-driven splines](simulation-driven-splines.md).
+
 ## Move along a spline
 
 ```csharp

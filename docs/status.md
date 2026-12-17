@@ -6,7 +6,7 @@ permalink: /status/
 
 # Status
 
-What is tested, what is not, and the known limits of version 0.1.0.
+What is tested, what is not, and the known limits of version 0.2.0.
 
 ## Tested environment
 
@@ -24,11 +24,13 @@ What is tested, what is not, and the known limits of version 0.1.0.
 ## Verified
 
 - Edit-mode, play-mode, performance, Entities and TextMeshPro test assemblies. Results are checked against reference implementations (quadrature for lengths, brute force for nearest points, RK4 for frames, analytic bends, finite differences for normals). Accuracy numbers are on the [performance page](performance.md#accuracy).
-- 1 830 edit-mode tests pass (27 GUI tests that need a window are skipped in batch mode), 801 play-mode tests pass with 2 skipped, and 36 Entities tests pass. Both suites passed 3 runs out of 3. The 37 windowed GUI tests also pass.
+- 1 896 edit-mode tests pass (27 GUI tests that need a window are skipped in batch mode), 1 219 play-mode tests pass with 2 skipped, and 36 Entities tests pass. The 37 windowed GUI tests were last run for 0.1.0.
 - Every zero-allocation count was 0. A test fails only when every repeated attempt allocates, so an allocation that happens now and then could pass.
-- In a project with only this package and the test framework (no URP, no TextMeshPro), the package compiles, 1 828 edit-mode and 800 play-mode tests pass, and the line shader's built-in pipeline pass compiles.
+- In a project with only this package and the test framework (no URP, no TextMeshPro), the package compiles, 1 894 edit-mode and 1 218 play-mode tests pass, and the line shader's built-in pipeline pass compiles.
+- 35 TextMeshPro tests pass.
 - Benchmarks were repeated. The numbers on the [performance page](performance.md) held within 15%.
 - The knot scene ran in macOS players (Mono and IL2CPP) and on an iPhone 16 Pro (IL2CPP). See [player builds](performance.md#player-builds).
+- A rope benchmark (20 ropes of 40 points, one 8-sided `SplineTube` each, all moving every frame) ran in a release IL2CPP Android player on a Huawei P smart 2019 (Kirin 710), see [Simulation-driven splines](simulation-driven-splines.md#on-a-phone).
 - Every sample imports through the Package Manager. In the full project the scenes play, reopen and reload without errors. In the minimal project (no URP) they load with pink materials.
 
 ## Editor GUI
@@ -42,8 +44,8 @@ The editor tools were checked in three ways. The first two are 37 windowed tests
 ## Not verified
 
 - The GameObject menu placing new splines and nodes into the open prefab in Prefab Mode has no test.
-- `SplineText` with a real font in the tests. It rendered correctly with LiberationSans SDF in a capture scene, checked by eye only. The glyph layout maths is tested, but the TextMeshPro tests are skipped because the project has no font asset. The text straightening when its spline goes away has no test.
-- Player builds other than the knot benchmark. The tests, the samples and the editor tools did not run in a player, and no Android, Windows or console build was made.
+- `SplineText` with a real font in the tests. It rendered correctly with LiberationSans SDF in a capture scene, checked by eye only. The glyph layout maths is tested, and the TextMeshPro tests run. The text straightening when its spline goes away has no test.
+- Player builds other than the knot and rope benchmarks. The tests, the samples and the editor tools did not run in a player. The only Android testing is the rope benchmark on one Huawei P smart 2019. No Windows or console build was made.
 - Line rendering in URP Deferred and with SSAO has not been looked at in a rendered frame. The opaque line shader is checked by its pass tags and by compiling.
 - Line rendering without URP. In a project without URP, the test of the opaque line shader's URP passes is skipped.
 - Unity versions other than 6000.3.28f1, and Entities versions other than 1.5.0.

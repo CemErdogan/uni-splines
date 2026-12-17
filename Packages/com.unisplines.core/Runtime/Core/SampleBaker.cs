@@ -190,9 +190,53 @@ namespace UniSplines
             var start = data->SegmentSampleStarts.Ptr[segment];
             var count = data->SegmentSampleStarts.Ptr[segment + 1] - start;
             var space = data->ShapeSpace;
-            var curve = new ArcLength(data->Segments.Ptr[segment]);
-            var split = (double)data->Arcs.Ptr[segment].SplitU;
+            var locals = data->SampleLocalDistances.Ptr + start;
+            LocalDistances(data, segment, count, locals);
             var segmentStart = data->Distances.Ptr[segment];
+            for (var k = 0; k < count; k++)
+            {
+                var u = (double)k / count;
+                var local = locals[k];
+                Write(data, space, start + k, segment, (float)u, (segment + u) / segmentCount, local, (float)(segmentStart + local));
+            }
+            WriteParameters(data->SampleParameters.Ptr, start, count, segment, segmentCount);
+        }
+
+        [MethodImpl(MethodImplOptions.NoInlining)]
+        static void LocalDistances(SplineData* data, int segment, int count, float* locals)
+        {
+            var arc = data->Arcs.Ptr + segment;
+            ref var cubic = ref data->Segments.Ptr[segment];
+            if (arc->Smooth)
+            {
+                var check = new ArcCheckCurve(cubic);
+                var ends = arc->QuarterOffsets;
+                var corrections = (double4)arc->QuarterCorrections;
+                for (var k = 0; k < count; k += 4)
+                {
+                    var u = math.min(new float4(k, k + 1, k + 2, k + 3), count - 1) / count;
+                    var quarter = math.min((int4)(u * 4f), 3);
+                    var partial = check.Gauss5((float4)quarter * 0.25f, u);
+                    var offset = math.select(math.select(math.select(0.0, ends.x, quarter >= 1), ends.y, quarter >= 2), ends.z, quarter >= 3);
+                    var correction = math.select(math.select(math.select(corrections.x, corrections.y, quarter >= 1), corrections.z, quarter >= 2), corrections.w, quarter >= 3);
+                    var values = (float4)(offset + (1.0 + correction) * partial);
+                    if (k + 4 <= count)
+                    {
+                        *(float4*)(locals + k) = values;
+                        continue;
+                    }
+                    for (var lane = 0; k + lane < count; lane++) locals[k + lane] = values[lane];
+                }
+                return;
+            }
+            if (math.all(cubic.C2.xyz == 0f) && math.all(cubic.C3.xyz == 0f))
+            {
+                var length = (double)arc->Length;
+                for (var k = 0; k < count; k++) locals[k] = (float)(length * k / count);
+                return;
+            }
+            var curve = new ArcLength(cubic);
+            var split = (double)arc->SplitU;
             var local = 0.0;
             var previousU = 0.0;
             for (var k = 0; k < count; k++)
@@ -200,10 +244,8 @@ namespace UniSplines
                 var u = (double)k / count;
                 local += curve.Between(previousU, u, split);
                 previousU = u;
-                var localFloat = (float)local;
-                Write(data, space, start + k, segment, (float)u, (segment + u) / segmentCount, localFloat, (float)(segmentStart + localFloat));
+                locals[k] = (float)local;
             }
-            WriteParameters(data->SampleParameters.Ptr, start, count, segment, segmentCount);
         }
 
         static void BakeEnd(SplineData* data, int segmentCount)

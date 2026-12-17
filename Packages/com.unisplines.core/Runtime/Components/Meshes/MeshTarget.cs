@@ -11,6 +11,7 @@ namespace UniSplines
         public float4x4 WorldToLocal;
         public float3x3 NormalToLocal;
         public UVTransform Uv;
+        public byte SkipTangents;
 
         public void Write(int index, float3 position, float3 normal, float3 alongU, float3 alongV, uint color, float2 uv)
         {
@@ -32,6 +33,19 @@ namespace UniSplines
             };
         }
 
+        public void WriteWithoutTangent(int index, float3 position, float3 normal, uint color, float2 uv)
+        {
+            Vertices[index] = new MeshVertex
+            {
+                Position = math.transform(WorldToLocal, position),
+                Normal = LocalNormal(normal),
+                Color = color,
+                Uv = Uv.Apply(uv)
+            };
+        }
+
+        public float3x3 Direction => new float3x3(WorldToLocal.c0.xyz, WorldToLocal.c1.xyz, WorldToLocal.c2.xyz);
+
         public float3 LocalPosition(float3 position)
         {
             return math.transform(WorldToLocal, position);
@@ -39,7 +53,7 @@ namespace UniSplines
 
         public float3 LocalDirection(float3 direction)
         {
-            return math.mul(new float3x3(WorldToLocal.c0.xyz, WorldToLocal.c1.xyz, WorldToLocal.c2.xyz), direction);
+            return math.mul(Direction, direction);
         }
 
         public float3 LocalNormal(float3 normal)

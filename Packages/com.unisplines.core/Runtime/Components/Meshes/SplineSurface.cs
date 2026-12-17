@@ -165,9 +165,15 @@ namespace UniSplines
 
         internal override JobHandle Generate(in MeshTarget target, bool parallel)
         {
+            CreateJob(target).Run();
+            return default;
+        }
+
+        internal SurfaceMeshJob CreateJob(in MeshTarget target)
+        {
             var color = Color;
             var spline = Spline;
-            var job = new SurfaceMeshJob
+            return new SurfaceMeshJob
             {
                 Outline = (CurveSample*)Samples.GetUnsafeReadOnlyPtr(),
                 Path = _path.Length >= 2 ? _path.GetUnsafePtr() : null,
@@ -191,8 +197,6 @@ namespace UniSplines
                 Expand = _expand,
                 Extrude = _extrude
             };
-            job.Run();
-            return default;
         }
     }
 }

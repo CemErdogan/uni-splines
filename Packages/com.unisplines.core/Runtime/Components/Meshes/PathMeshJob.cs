@@ -27,17 +27,64 @@ namespace UniSplines
             var columns = Slices + 1;
             var first = index * columns;
             var width = ring.Radius * 2f;
+            var spanX = width * ring.Scale.x;
             var color = MeshVertex.PackColor(ring.Color);
-            var alongU = ring.Forward * ring.SpeedU;
+            var direction = Target.Direction;
+            var center = math.transform(Target.WorldToLocal, ring.Position);
+            var localX = math.mul(direction, ring.Right * spanX);
+            var localY = math.mul(direction, ring.Up * ring.Scale.y);
+            var localForward = math.mul(direction, ring.Forward);
+            var miterX = math.dot(ring.Right * spanX, ring.Miter);
+            var miterY = math.dot(ring.Up * ring.Scale.y, ring.Miter);
+            var normalUp = math.mul(Target.NormalToLocal, ring.Up * spanX);
+            var normalRight = math.mul(Target.NormalToLocal, ring.Right * ring.Scale.y);
+            var weightUp = spanX * spanX;
+            var weightRight = ring.Scale.y * ring.Scale.y;
+            var miterLimit = ring.MiterLimit;
+            var uv = Target.Uv;
+            var tangents = Target.SkipTangents == 0;
+            var tangentBase = float3.zero;
+            var tangentSlope = float3.zero;
+            var bitangentBase = float3.zero;
+            var bitangentSlope = float3.zero;
+            if (tangents)
+            {
+                var inverse = math.select(1f / uv.Scale, 0f, math.abs(uv.Scale) < 1e-12f);
+                var rotation = uv.Rotation;
+                var alongU = math.mul(direction, ring.Forward * ring.SpeedU);
+                tangentBase = alongU * (rotation.x * inverse.x) - localX * (rotation.y * inverse.y);
+                tangentSlope = localY * -(rotation.y * inverse.y);
+                bitangentBase = alongU * (rotation.y * inverse.x) + localX * (rotation.x * inverse.y);
+                bitangentSlope = localY * (rotation.x * inverse.y);
+            }
+            var vertices = Target.Vertices + first;
             for (var k = 0; k <= Slices; k++)
             {
                 var x = (float)k / Slices;
                 ShapeAt(x, out var height, out var slope);
-                var across = ring.Right * ((x - 0.5f) * width * ring.Scale.x) + ring.Up * (height * ring.Scale.y);
-                across -= ring.Forward * math.clamp(math.dot(across, ring.Miter), -ring.MiterLimit, ring.MiterLimit);
-                var normal = SplineMath.UnitOr(ring.Up * (width * ring.Scale.x) - ring.Right * (slope * ring.Scale.y), ring.Up);
-                var alongV = ring.Right * (width * ring.Scale.x) + ring.Up * (slope * ring.Scale.y);
-                Target.Write(first + k, ring.Position + across, normal, alongU, alongV, color, new float2(ring.U, x));
+                var offset = x - 0.5f;
+                var position = center + localX * offset + localY * height - localForward * math.clamp(miterX * offset + miterY * height, -miterLimit, miterLimit);
+                var normal = normalUp - normalRight * slope;
+                var lengthSq = math.dot(normal, normal);
+                var weight = weightUp + weightRight * slope * slope;
+                var regular = weight >= SplineMath.DirectionEpsilonSq && lengthSq >= SplineMath.DirectionEpsilonSq * weight;
+                normal = regular ? normal * math.rsqrt(lengthSq) : Target.LocalNormal(SplineMath.UnitOr(ring.Up * spanX - ring.Right * (slope * ring.Scale.y), ring.Up));
+                var tangent = float4.zero;
+                if (tangents)
+                {
+                    var along = tangentBase + tangentSlope * slope;
+                    var across = bitangentBase + bitangentSlope * slope;
+                    var alongSq = math.dot(along, along);
+                    tangent = regular && alongSq >= SplineMath.DirectionEpsilonSq ? new float4(along * math.rsqrt(alongSq), math.dot(math.cross(normal, along), across) < 0f ? -1f : 1f) : MeshTarget.Tangent(normal, along, across);
+                }
+                vertices[k] = new MeshVertex
+                {
+                    Position = position,
+                    Normal = normal,
+                    Tangent = tangent,
+                    Color = color,
+                    Uv = uv.Apply(new float2(ring.U, x))
+                };
             }
             if (ring.Strip < 0) return;
             var previous = first - columns;

@@ -50,6 +50,7 @@ namespace UniSplines
         [NonSerialized] internal int QueueIndex = -1;
         [NonSerialized] internal int TrackList = -1;
         [NonSerialized] internal int TrackIndex = -1;
+        [NonSerialized] internal int CellsIndex = -1;
 
         public uint Version => _version;
 
@@ -274,6 +275,7 @@ namespace UniSplines
             get
             {
                 if (_dirty) Flush();
+                else if (CellsIndex >= 0) HealCells();
                 return _native;
             }
         }
@@ -297,6 +299,9 @@ namespace UniSplines
             if (ReferenceEquals(consumer, null) || IsSubscribed(consumer)) return;
             consumer.SubscriberIndex = _subscribers.Count;
             _subscribers.Add(consumer);
+            if (CellsIndex < 0 || !ReadsDistance(consumer)) return;
+            _native.FillMissingCells();
+            SplineSystem.TrackCells(this, false);
         }
 
         internal void Unregister(SplineConsumer consumer)
@@ -350,6 +355,7 @@ namespace UniSplines
             if (!_native.IsCreated) return;
             if (_pointsDiverged) StoreNativePoints();
             _native.Dispose();
+            _polyline.Dispose();
 #if UNITY_EDITOR
             LiveNativeCount--;
 #endif
@@ -427,13 +433,38 @@ namespace UniSplines
         internal void PrepareRebuild()
         {
             _dirty = false;
+            _native.InverseCells = ReadsDistance();
             if (_resync) ApplySerialized();
             PushTransform();
+        }
+
+        bool ReadsDistance()
+        {
+            if (_subscribers.Count == 0) return true;
+            for (var i = 0; i < _subscribers.Count; i++)
+            {
+                if (ReadsDistance(_subscribers[i])) return true;
+            }
+            return false;
+        }
+
+        static bool ReadsDistance(SplineConsumer consumer)
+        {
+            if (!(consumer is SplineMeshGenerator generator) || generator is SplineLoft) return true;
+            return generator.UVMode == UVMode.UniformClamp && generator.ClipFrom > 0.0;
         }
 
         internal void FinishRebuild(bool changed)
         {
             if (changed) _version++;
+            SplineSystem.TrackCells(this, _native.MissingCells);
+        }
+
+        internal void HealCells()
+        {
+            if (!_native.CellsDemanded) return;
+            _native.FillMissingCells();
+            SplineSystem.TrackCells(this, false);
         }
 
         void MarkDirty()
@@ -446,6 +477,7 @@ namespace UniSplines
         bool Ready()
         {
             if (_dirty) Flush();
+            else if (CellsIndex >= 0) HealCells();
             return _native.IsCreated;
         }
 
